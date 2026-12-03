@@ -32,6 +32,7 @@ export function EntityTile({
   headerLeft,
   headerRight,
   headerRightShort,
+  headerRightSubtle,
   datetime,
   datetimeFacts,
   description,
@@ -54,6 +55,7 @@ export function EntityTile({
   headerLeft?: string;
   headerRight?: string;
   headerRightShort?: string;
+  headerRightSubtle?: boolean;
   datetime: string;
   datetimeFacts?: string[];
   description: string;
@@ -88,7 +90,11 @@ export function EntityTile({
           <span
             className={
               "entity-tile-status shrink-0 " +
-              (overdue ? "text-[var(--app-danger)]" : "text-app-muted")
+              (overdue
+                ? "text-[var(--app-danger)]"
+                : headerRightSubtle
+                  ? "text-app-subtle"
+                  : "text-app-muted")
             }
             title={headerRight}
           >

@@ -178,6 +178,7 @@ export function TodoItem({
         headerLeft={headerLeft}
         headerRight={headerRight}
         headerRightShort={headerRightShort}
+        headerRightSubtle={isDone && whenMode !== "archive"}
         datetime={datetime}
         datetimeFacts={facts}
         description={preview.text}

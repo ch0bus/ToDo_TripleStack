@@ -244,6 +244,21 @@ export function todoTileWhen(
   const upcoming = nextTodoOccurrenceKey(todo, todayKey);
   const whenKey =
     occurrenceKey || upcoming || compactDayKey(todo.due_date || todo.event_date);
+  if (done) {
+    const doneDay = todo.completed_at
+      ? compactDay(todo.completed_at)
+      : whenKey
+        ? compactDay(whenKey)
+        : "";
+    return {
+      ...todoWhenLine(todo, mode, whenKey),
+      headerLeft,
+      headerRight: doneDay ? `выполнено ${doneDay}` : "",
+      headerRightShort: doneDay,
+      overdue: false,
+      ...created,
+    };
+  }
   const allowOverdue = Boolean(
     todo.due_date &&
       (occurrenceKey ? occurrenceKey < todayKey && !upcoming : !upcoming),
@@ -252,7 +267,7 @@ export function todoTileWhen(
     ? urgencyLabel(whenKey, {
         allowOverdue,
         skipToday: mode === "day",
-        done,
+        done: false,
       })
     : { full: "", short: "" };
   return {
@@ -287,11 +302,23 @@ export function eventTileWhen(entry: EventEntry, mode: TileWhenMode): TileWhen {
     entry.virtual && (!event.recurrence || event.recurrence === "never")
       ? "повтор"
       : getRecurrenceFact(event.recurrence);
+  if (attended) {
+    const doneDay = compactDay(entry.occurrenceStartKey);
+    return {
+      datetime: eventDateTime(entry),
+      facts: [],
+      headerLeft,
+      headerRight: `был ${doneDay}`,
+      headerRightShort: doneDay,
+      overdue: false,
+      ...created,
+    };
+  }
   const urgency = day
     ? urgencyLabel(day, {
         allowOverdue: missed,
         skipToday: mode === "day" && !missed,
-        done: attended,
+        done: false,
         overdueWord: missed ? "пропущено" : "просрочено",
       })
     : { full: "", short: "" };
