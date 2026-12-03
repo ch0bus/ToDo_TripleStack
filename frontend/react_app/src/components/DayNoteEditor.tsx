@@ -111,16 +111,12 @@ export function DayNoteEditor({ dateKey, note, onChanged }: DayNoteEditorProps) 
     <ul className="min-w-0">
       <li
         className={
-          "group relative flex min-w-0 max-w-full rounded-lg border bg-app-surface calendar-day-note " +
+          "group relative flex min-w-0 max-w-full rounded-lg border border-dashed border-app " +
           (busy ? "opacity-80 " : "") +
           (menuOpen ? "z-20 overflow-visible " : "overflow-hidden ")
         }
       >
-        <div
-          className="w-1 shrink-0 self-stretch rounded-l-lg bg-[var(--calendar-note-frame)]"
-          aria-hidden
-        />
-        <div className="flex min-w-0 flex-1 items-start gap-1 px-2 py-2 sm:gap-2.5 sm:px-3">
+        <div className="flex min-w-0 flex-1 items-start gap-1 px-3 py-2.5 sm:gap-2.5">
           <Link
             to={href}
             state={{ from }}

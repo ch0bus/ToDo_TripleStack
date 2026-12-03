@@ -28,7 +28,7 @@ export function ListReveal<T>({
   if (rest <= 0) return <>{children(visible)}</>;
 
   return (
-    <div className="space-y-2">
+    <div className="space-y-3">
       {children(visible)}
       <button
         type="button"

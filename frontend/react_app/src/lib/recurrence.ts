@@ -13,10 +13,10 @@ export function getRecurrenceLabel(value: string): string {
   );
 }
 
-/** Подпись повтора на плитке: всегда есть, в том числе «без повтора». */
+/** Подпись повтора на плитке; пусто, если повтора нет. */
 export function getRecurrenceFact(value: string | undefined): string {
   if (value && value !== "never") return getRecurrenceLabel(value).toLowerCase();
-  return "без повтора";
+  return "";
 }
 
 export function isRecurring(value: string | undefined): value is RecurrenceValue {

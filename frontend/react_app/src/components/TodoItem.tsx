@@ -7,15 +7,15 @@ import { useToast } from "@/contexts/ToastContext";
 import type { TodoRow } from "@/components/TodoList";
 import { apiFetch } from "@/lib/api";
 import { TODO_PRIORITIES, getPriorityLabel } from "@/lib/labels";
-import { getRecurrenceFact } from "@/lib/recurrence";
-import { todoArchiveLifetime, todoTileWhen, type TileWhenMode } from "@/lib/tileWhen";
-import { getPriorityBorderClass, getPriorityStripeClass } from "@/lib/utils";
+import { previewDescription, todoTileWhen, type TileWhenMode } from "@/lib/tileWhen";
+import { getPriorityStripeClass } from "@/lib/utils";
 
 interface TodoItemProps {
   todo: TodoRow;
   onUpdated: (todo: TodoRow) => void;
   onDeleted: (id: number) => void;
   whenMode?: TileWhenMode;
+  occurrenceKey?: string;
 }
 
 export function TodoItem({
@@ -23,6 +23,7 @@ export function TodoItem({
   onUpdated,
   onDeleted,
   whenMode = "list",
+  occurrenceKey,
 }: TodoItemProps) {
   const { pushToast } = useToast();
   const menuId = useId();
@@ -31,17 +32,18 @@ export function TodoItem({
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
 
-  const { when, whenSub, status, statusShort, overdue } = todoTileWhen(todo, whenMode);
+  const {
+    datetime,
+    facts,
+    headerLeft,
+    headerRight,
+    headerRightShort,
+    created,
+    createdTitle,
+    overdue,
+  } = todoTileWhen(todo, whenMode, occurrenceKey);
   const isDone = todo.status === "done";
-  const subTotal = todo.subtasks_summary?.total ?? 0;
-  const subDone = todo.subtasks_summary?.done ?? 0;
-  const facts = [
-    subTotal > 0 ? `${subDone}/${subTotal}` : "",
-    getRecurrenceFact(todo.recurrence),
-    whenMode === "archive" ? todoArchiveLifetime(todo) : "",
-  ]
-    .filter(Boolean)
-    .join(" · ");
+  const preview = previewDescription(todo.description);
   const tags = (todo.tags ?? []).map((tag) => tag.tag_name);
 
   useEffect(() => {
@@ -156,7 +158,7 @@ export function TodoItem({
     <>
       <EntityTile
         className={
-          getPriorityBorderClass(todo.priority) +
+          "border-app" +
           (busy ? " opacity-80" : "") +
           (menuOpen ? " z-20" : "")
         }
@@ -173,11 +175,14 @@ export function TodoItem({
         title={todo.title}
         titleTo={`/todos/${todo.id}`}
         done={isDone}
-        when={when}
-        whenSub={whenSub}
-        status={status}
-        statusShort={statusShort}
-        facts={facts}
+        headerLeft={headerLeft}
+        headerRight={headerRight}
+        headerRightShort={headerRightShort}
+        datetime={datetime}
+        datetimeFacts={facts}
+        description={preview.text}
+        created={created}
+        createdTitle={createdTitle}
         tags={tags}
         menu={
           <div ref={menuRef} className="relative">

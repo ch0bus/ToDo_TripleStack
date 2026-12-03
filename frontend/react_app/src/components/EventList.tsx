@@ -16,7 +16,7 @@ export function EventList({
 }) {
   if (!entries.length) return null;
   return (
-    <ul className={"space-y-2" + (className ? ` ${className}` : "")}>
+    <ul className={"space-y-3" + (className ? ` ${className}` : "")}>
       {entries.map((entry) => (
         <EventItem
           key={`${entry.event.id}-${entry.occurrenceStartKey}`}

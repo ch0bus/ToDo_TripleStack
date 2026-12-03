@@ -1,14 +1,16 @@
 import type { TodoRow } from "@/components/TodoList";
-import { parseDateKey } from "@/lib/calendar";
+import { nextTodoOccurrenceKey, parseDateKey, toDateKey } from "@/lib/calendar";
 import {
   formatEventWhen,
   isEventOccurrenceAttended,
   isEventOccurrenceMissed,
   type EventEntry,
 } from "@/lib/events";
+import { getRecurrenceFact } from "@/lib/recurrence";
 import {
   formatClock,
   formatDateCompact,
+  formatDateStamp,
   getCalendarDayDiff,
   isOverdue,
   pluralRu,
@@ -17,12 +19,24 @@ import {
 export type TileWhenMode = "day" | "list" | "archive";
 
 export type TileWhen = {
-  when: string;
-  whenSub: string;
-  status: string;
-  statusShort: string;
+  datetime: string;
+  facts: string[];
+  headerLeft: string;
+  headerRight: string;
+  headerRightShort: string;
+  created: string;
+  createdTitle: string;
   overdue: boolean;
 };
+
+export function previewDescription(text?: string | null): {
+  text: string;
+  empty: boolean;
+} {
+  const trimmed = (text ?? "").replace(/\s+/g, " ").trim();
+  if (!trimmed) return { text: "Нет описания", empty: true };
+  return { text: trimmed, empty: false };
+}
 
 function urgencyLabel(
   value: string | Date,
@@ -76,9 +90,22 @@ function urgencyLabel(
   };
 }
 
-function todoClock(iso: string | null | undefined): string {
+function compactDay(iso: string | Date): string {
+  return formatDateCompact(iso).replace(/\./g, "");
+}
+
+function withClock(iso: string): string {
+  const day = compactDay(iso);
   const clock = formatClock(iso);
-  return clock ? `в ${clock}` : "";
+  return clock ? `${day}, ${clock}` : day;
+}
+
+function createdLabel(iso?: string | null): { created: string; createdTitle: string } {
+  if (!iso) return { created: "", createdTitle: "" };
+  return {
+    created: `создано ${compactDay(iso)}`,
+    createdTitle: formatDateStamp(iso),
+  };
 }
 
 function closedVsDue(todo: TodoRow): { lateDays: number | null; overdue: boolean } {
@@ -104,12 +131,94 @@ export function todoArchiveLifetime(todo: TodoRow): string {
   return `${days} ${pluralRu(days, "день", "дня", "дней")} с создания`;
 }
 
-export function todoTileWhen(todo: TodoRow, mode: TileWhenMode): TileWhen {
+function subtaskFact(todo: TodoRow): string {
+  const subTotal = todo.subtasks_summary?.total ?? 0;
+  const subDone = todo.subtasks_summary?.done ?? 0;
+  return subTotal > 0 ? `${subDone}/${subTotal}` : "";
+}
+
+function applyClock(sourceIso: string, dateKey: string): Date | null {
+  const day = parseDateKey(dateKey);
+  if (!day) return null;
+  const src = new Date(sourceIso);
+  if (!Number.isNaN(src.getTime())) {
+    day.setHours(src.getHours(), src.getMinutes(), src.getSeconds(), 0);
+  }
+  return day;
+}
+
+function formatDayTime(date: Date): string {
+  const day = compactDay(date);
+  if (date.getHours() === 0 && date.getMinutes() === 0) return day;
+  const clock = date.toLocaleTimeString("ru-RU", {
+    hour: "2-digit",
+    minute: "2-digit",
+  });
+  return `${day}, ${clock}`;
+}
+
+function todoWhenLine(
+  todo: TodoRow,
+  mode: TileWhenMode,
+  occurrenceKey?: string | null,
+): {
+  datetime: string;
+  facts: string[];
+} {
+  const facts: string[] = [];
+  const subs = subtaskFact(todo);
   if (mode === "archive") {
-    const closed = todo.completed_at
-      ? `закрыто ${formatDateCompact(todo.completed_at)}${todoClock(todo.completed_at) ? ` ${todoClock(todo.completed_at)}` : ""}`
-      : "";
-    const due = todo.due_date ? `срок ${formatDateCompact(todo.due_date)}` : "";
+    const datetime = todo.completed_at
+      ? `закрыто ${withClock(todo.completed_at)}`
+      : "без даты";
+    if (todo.due_date) facts.push(`срок ${compactDay(todo.due_date)}`);
+    if (subs) facts.push(subs);
+    return { datetime, facts };
+  }
+
+  const calendar = todo.event_date || todo.due_date;
+  const whenKey =
+    occurrenceKey ||
+    (calendar
+      ? nextTodoOccurrenceKey(todo, toDateKey(new Date())) ||
+        compactDayKey(calendar)
+      : null);
+  const datetime =
+    whenKey && calendar
+      ? formatDayTime(applyClock(calendar, whenKey) ?? parseDateKey(whenKey) ?? new Date())
+      : calendar
+        ? withClock(calendar)
+        : "без даты";
+  if (todo.event_date && todo.due_date) {
+    const onCalendar = compactDay(todo.event_date);
+    const due = compactDay(todo.due_date);
+    if (onCalendar !== due) facts.push(`срок ${due}`);
+  }
+  if (subs) facts.push(subs);
+  return { datetime, facts };
+}
+
+function compactDayKey(iso?: string | null): string | null {
+  if (!iso) return null;
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return null;
+  return toDateKey(date);
+}
+
+export function todoTileWhen(
+  todo: TodoRow,
+  mode: TileWhenMode,
+  occurrenceKey?: string | null,
+): TileWhen {
+  const created = createdLabel(todo.created_at);
+  const headerLeft = [
+    getRecurrenceFact(todo.recurrence),
+    mode === "archive" ? todoArchiveLifetime(todo) : "",
+  ]
+    .filter(Boolean)
+    .join(" · ");
+
+  if (mode === "archive") {
     const { lateDays, overdue } = closedVsDue(todo);
     const vsDue =
       lateDays === null
@@ -120,48 +229,64 @@ export function todoTileWhen(todo: TodoRow, mode: TileWhenMode): TileWhen {
             ? `+${lateDays} дн.`
             : `−${Math.abs(lateDays)} дн.`;
     return {
-      when: closed,
-      whenSub: due,
-      status: vsDue,
-      statusShort: vsDue,
+      ...todoWhenLine(todo, mode),
+      headerLeft,
+      headerRight: vsDue,
+      headerRightShort: vsDue,
       overdue,
+      ...created,
     };
   }
 
   const done = todo.status === "done";
   const overdue = isOverdue(todo.due_date, todo.status);
-  const when = todoClock(todo.event_date || todo.due_date);
-  const dueDiff = todo.due_date ? getCalendarDayDiff(todo.due_date) : null;
-  const whenSub =
-    mode === "list" && todo.due_date && dueDiff !== null && dueDiff !== 0
-      ? `срок ${formatDateCompact(todo.due_date)}`
-      : "";
-  const anchor = todo.due_date || todo.event_date || null;
-  const urgency = anchor
-    ? urgencyLabel(anchor, {
-        allowOverdue: !!todo.due_date,
+  const todayKey = toDateKey(new Date());
+  const upcoming = nextTodoOccurrenceKey(todo, todayKey);
+  const whenKey =
+    occurrenceKey || upcoming || compactDayKey(todo.due_date || todo.event_date);
+  const allowOverdue = Boolean(
+    todo.due_date &&
+      (occurrenceKey ? occurrenceKey < todayKey && !upcoming : !upcoming),
+  );
+  const urgency = whenKey
+    ? urgencyLabel(whenKey, {
+        allowOverdue,
         skipToday: mode === "day",
         done,
       })
     : { full: "", short: "" };
   return {
-    when,
-    whenSub,
-    status: urgency.full,
-    statusShort: urgency.short,
+    ...todoWhenLine(todo, mode, whenKey),
+    headerLeft,
+    headerRight: urgency.full,
+    headerRightShort: urgency.short,
     overdue,
+    ...created,
   };
 }
 
-export function eventTileWhen(entry: EventEntry, mode: TileWhenMode): TileWhen {
+function eventDateTime(entry: EventEntry): string {
+  const day =
+    parseDateKey(entry.occurrenceStartKey) ?? parseDateKey(entry.dateKey);
+  const dateLabel = day ? compactDay(day) : "";
   const when = formatEventWhen(entry.event);
-  const day = parseDateKey(entry.occurrenceStartKey) ?? parseDateKey(entry.dateKey);
+  if (dateLabel && when) return `${dateLabel}, ${when}`;
+  return dateLabel || when || "без даты";
+}
+
+export function eventTileWhen(entry: EventEntry, mode: TileWhenMode): TileWhen {
+  const { event } = entry;
+  const created = createdLabel(event.created_at);
+  const day =
+    parseDateKey(entry.occurrenceStartKey) ?? parseDateKey(entry.dateKey);
   const attended =
     entry.attended ||
-    isEventOccurrenceAttended(entry.event, entry.occurrenceStartKey);
-  const missed = isEventOccurrenceMissed(entry.event, entry.occurrenceStartKey);
-  const whenSub =
-    mode === "list" && day ? formatDateCompact(day) : "";
+    isEventOccurrenceAttended(event, entry.occurrenceStartKey);
+  const missed = isEventOccurrenceMissed(event, entry.occurrenceStartKey);
+  const headerLeft =
+    entry.virtual && (!event.recurrence || event.recurrence === "never")
+      ? "повтор"
+      : getRecurrenceFact(event.recurrence);
   const urgency = day
     ? urgencyLabel(day, {
         allowOverdue: missed,
@@ -171,10 +296,12 @@ export function eventTileWhen(entry: EventEntry, mode: TileWhenMode): TileWhen {
       })
     : { full: "", short: "" };
   return {
-    when,
-    whenSub,
-    status: urgency.full,
-    statusShort: urgency.short,
+    datetime: eventDateTime(entry),
+    facts: [],
+    headerLeft,
+    headerRight: urgency.full,
+    headerRightShort: urgency.short,
     overdue: missed,
+    ...created,
   };
 }

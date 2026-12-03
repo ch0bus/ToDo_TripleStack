@@ -173,6 +173,58 @@ function pushEntry(
   map.set(entry.dateKey, list);
 }
 
+function todoAnchorKey(todo: TodoRow): string | null {
+  const anchor = calendarAnchorIso(todo);
+  return anchor ? dueDateKey(anchor) : null;
+}
+
+/** Даты вхождений: шаги повтора от создания до якоря, якорь всегда включён. */
+export function todoOccurrenceKeys(todo: TodoRow): string[] {
+  const anchorKey = todoAnchorKey(todo);
+  if (!anchorKey) return [];
+  const keys = new Set<string>([anchorKey]);
+  if (!isRecurring(todo.recurrence) || !todo.created_at) {
+    return [anchorKey];
+  }
+  const created = new Date(todo.created_at);
+  if (Number.isNaN(created.getTime())) return [anchorKey];
+  if (toDateKey(created) > anchorKey) return [anchorKey];
+  let cursor = new Date(created.getTime());
+  let guard = 0;
+  while (toDateKey(cursor) <= anchorKey && guard < 400) {
+    keys.add(toDateKey(cursor));
+    cursor = nextDueDate(cursor, todo.recurrence);
+    guard += 1;
+  }
+  return [...keys].sort();
+}
+
+export function todoOccursOnKey(todo: TodoRow, dateKey: string): boolean {
+  return todoOccurrenceKeys(todo).includes(dateKey);
+}
+
+export function todoOccursInRange(
+  todo: TodoRow,
+  rangeFrom: string,
+  rangeTo: string,
+): boolean {
+  return todoOccurrenceKeys(todo).some(
+    (key) => key >= rangeFrom && key <= rangeTo,
+  );
+}
+
+/** Ближайшее вхождение от fromKey (включительно); иначе null. */
+export function nextTodoOccurrenceKey(
+  todo: TodoRow,
+  fromKey: string,
+): string | null {
+  return todoOccurrenceKeys(todo).find((key) => key >= fromKey) ?? null;
+}
+
+export function isTodoAnchorKey(todo: TodoRow, dateKey: string): boolean {
+  return todoAnchorKey(todo) === dateKey;
+}
+
 /** Событие (или срок) + повторы от создания до этой даты. */
 export function groupTodosForMonth(
   todos: TodoRow[],
@@ -182,30 +234,15 @@ export function groupTodosForMonth(
   const map = new Map<string, CalendarEntry[]>();
 
   for (const todo of todos) {
-    const anchor = calendarAnchorIso(todo);
-    if (!anchor) continue;
-    const anchorKey = dueDateKey(anchor);
+    const anchorKey = todoAnchorKey(todo);
     if (!anchorKey) continue;
-
-    if (anchorKey >= rangeFrom && anchorKey <= rangeTo) {
-      pushEntry(map, { todo, dateKey: anchorKey, virtual: false });
-    }
-
-    if (!isRecurring(todo.recurrence) || !todo.created_at) continue;
-    const created = new Date(todo.created_at);
-    if (Number.isNaN(created.getTime())) continue;
-    const createdKey = toDateKey(created);
-    if (createdKey > anchorKey) continue;
-
-    let cursor = new Date(created.getTime());
-    let guard = 0;
-    while (toDateKey(cursor) <= anchorKey && guard < 400) {
-      const key = toDateKey(cursor);
-      if (key >= rangeFrom && key <= rangeTo && key !== anchorKey) {
-        pushEntry(map, { todo, dateKey: key, virtual: true });
-      }
-      cursor = nextDueDate(cursor, todo.recurrence);
-      guard += 1;
+    for (const dateKey of todoOccurrenceKeys(todo)) {
+      if (dateKey < rangeFrom || dateKey > rangeTo) continue;
+      pushEntry(map, {
+        todo,
+        dateKey,
+        virtual: dateKey !== anchorKey,
+      });
     }
   }
   return map;

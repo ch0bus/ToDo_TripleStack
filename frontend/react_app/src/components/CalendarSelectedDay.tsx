@@ -72,12 +72,13 @@ export function CalendarSelectedDay({
         />
       ) : null}
       {showTodos && selectedEntries.length > 0 ? (
-        <ul className="space-y-2">
+        <ul className="space-y-3">
           {selectedEntries.map((entry) =>
             entry.virtual ? (
               <CalendarOccurrenceRow
                 key={`${entry.todo.id}-${entry.dateKey}`}
                 todo={entry.todo}
+                dateKey={entry.dateKey}
               />
             ) : (
               <TodoItem
@@ -86,6 +87,7 @@ export function CalendarSelectedDay({
                 onUpdated={onTodoUpdated}
                 onDeleted={onTodoDeleted}
                 whenMode="day"
+                occurrenceKey={entry.dateKey}
               />
             ),
           )}

@@ -1,8 +1,7 @@
 import { EntityTile } from "@/components/EntityTile";
 import type { TodoRow } from "@/components/TodoList";
-import { getRecurrenceFact } from "@/lib/recurrence";
-import { todoTileWhen } from "@/lib/tileWhen";
-import { getPriorityBorderClass, getPriorityStripeClass } from "@/lib/utils";
+import { previewDescription, todoTileWhen } from "@/lib/tileWhen";
+import { getPriorityStripeClass } from "@/lib/utils";
 
 function RepeatIcon() {
   return (
@@ -25,17 +24,33 @@ function RepeatIcon() {
   );
 }
 
-export function CalendarOccurrenceRow({ todo }: { todo: TodoRow }) {
-  const { when, whenSub, status, statusShort, overdue } = todoTileWhen(todo, "day");
-  const facts =
-    todo.recurrence && todo.recurrence !== "never"
-      ? getRecurrenceFact(todo.recurrence)
-      : "повтор";
+export function CalendarOccurrenceRow({
+  todo,
+  dateKey,
+}: {
+  todo: TodoRow;
+  dateKey: string;
+}) {
+  const {
+    datetime,
+    facts,
+    headerLeft,
+    headerRight,
+    headerRightShort,
+    created,
+    createdTitle,
+    overdue,
+  } = todoTileWhen(todo, "day", dateKey);
+  const preview = previewDescription(todo.description);
   const tags = (todo.tags ?? []).map((tag) => tag.tag_name);
+  const recurrenceLeft =
+    !todo.recurrence || todo.recurrence === "never"
+      ? ["повтор", headerLeft].filter(Boolean).join(" · ")
+      : headerLeft;
 
   return (
     <EntityTile
-      className={getPriorityBorderClass(todo.priority) + " border-dashed"}
+      className="border-app border-dashed"
       stripeClassName={getPriorityStripeClass(todo.priority) + " opacity-60"}
       overdue={overdue}
       dimmed
@@ -43,11 +58,14 @@ export function CalendarOccurrenceRow({ todo }: { todo: TodoRow }) {
       title={todo.title}
       titleTo={`/todos/${todo.id}`}
       titleMuted
-      when={when}
-      whenSub={whenSub}
-      status={status}
-      statusShort={statusShort}
-      facts={facts}
+      headerLeft={recurrenceLeft}
+      headerRight={headerRight}
+      headerRightShort={headerRightShort}
+      datetime={datetime}
+      datetimeFacts={facts}
+      description={preview.text}
+      created={created}
+      createdTitle={createdTitle}
       tags={tags}
     />
   );

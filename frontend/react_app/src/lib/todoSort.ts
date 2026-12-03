@@ -1,4 +1,5 @@
 import type { TodoRow } from "@/components/TodoList";
+import { sortCalendarEntries, type CalendarEntry } from "@/lib/calendar";
 
 export const TODO_SORTS = ["new", "created", "due", "priority"] as const;
 export type TodoSort = (typeof TODO_SORTS)[number];
@@ -70,6 +71,16 @@ export function sortInboxDayTodos(todos: TodoRow[]): TodoRow[] {
     else open.push(todo);
   }
   return [...open, ...sortTodosCompleted(done)];
+}
+
+export function sortInboxDayEntries(entries: CalendarEntry[]): CalendarEntry[] {
+  const open: CalendarEntry[] = [];
+  const done: CalendarEntry[] = [];
+  for (const entry of entries) {
+    if (entry.todo.status === "done") done.push(entry);
+    else open.push(entry);
+  }
+  return [...sortCalendarEntries(open), ...sortCalendarEntries(done)];
 }
 
 export function sortTodos(todos: TodoRow[], sort: TodoSort): TodoRow[] {

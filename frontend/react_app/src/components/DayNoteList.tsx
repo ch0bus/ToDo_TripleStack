@@ -9,7 +9,7 @@ import {
 import { locationFrom } from "@/lib/nav";
 
 const tileClass =
-  "calendar-day-note flex h-40 min-w-0 overflow-hidden rounded-lg border bg-app-surface hover:opacity-90";
+  "flex h-40 min-w-0 overflow-hidden rounded-lg border border-dashed border-app bg-app-surface hover:opacity-90";
 
 function noteParts(text: string): { title: string; rest: string } {
   const [title, ...restParts] = text.split(/\n+/);
@@ -56,7 +56,7 @@ function DayNoteRow({ note, from }: { note: DayNote; from: string }) {
     <Link
       to={dayNotePath(note.date)}
       state={{ from }}
-      className="calendar-day-note flex min-w-0 overflow-hidden rounded-lg border bg-app-surface hover:opacity-90"
+      className="flex min-w-0 overflow-hidden rounded-lg border border-dashed border-app bg-app-surface hover:opacity-90"
     >
       <span
         className="w-1 shrink-0 self-stretch bg-[var(--calendar-note-frame)]"

@@ -164,7 +164,7 @@ export function DayNotePage() {
             e.preventDefault();
             void save();
           }}
-          className="flex min-w-0 overflow-hidden rounded-xl border border-app bg-app-surface calendar-day-note"
+          className="flex min-w-0 overflow-hidden rounded-xl border border-app bg-app-surface"
         >
           <div
             className="w-1 shrink-0 self-stretch bg-[var(--calendar-note-frame)]"

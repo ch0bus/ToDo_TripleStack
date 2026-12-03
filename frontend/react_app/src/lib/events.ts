@@ -357,10 +357,20 @@ export function uniqueOpenEventsInRange(
   byDay: Map<string, EventEntry[]>,
   rangeFrom: string,
   rangeTo: string,
+  preferFrom = rangeFrom,
 ): EventEntry[] {
   const seen = new Set<number>();
   const list: EventEntry[] = [];
   const keys = [...byDay.keys()].sort();
+  const minKey = preferFrom > rangeFrom ? preferFrom : rangeFrom;
+  for (const key of keys) {
+    if (key < minKey || key > rangeTo) continue;
+    for (const entry of uniqueEventEntries(byDay.get(key) ?? [])) {
+      if (entry.attended || seen.has(entry.event.id)) continue;
+      seen.add(entry.event.id);
+      list.push(entry);
+    }
+  }
   for (const key of keys) {
     if (key < rangeFrom || key > rangeTo) continue;
     for (const entry of uniqueEventEntries(byDay.get(key) ?? [])) {

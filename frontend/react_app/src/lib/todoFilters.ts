@@ -1,5 +1,11 @@
 import type { TodoRow } from "@/components/TodoList";
-import { dueDateKey } from "@/lib/calendar";
+import {
+  dueDateKey,
+  todoOccurrenceKeys,
+  todoOccursInRange,
+  todoOccursOnKey,
+  toDateKey,
+} from "@/lib/calendar";
 import { getCalendarDayDiff, isOverdue as isDuePast } from "@/lib/utils";
 
 export function isOverdue(todo: TodoRow, now = new Date()): boolean {
@@ -25,9 +31,8 @@ export function isEventToday(todo: TodoRow, now = new Date()): boolean {
 }
 
 export function inboxTodosForDay(todos: TodoRow[], day: Date): TodoRow[] {
-  return todos.filter(
-    (todo) => isDueOnDay(todo, day) || isEventOnDay(todo, day),
-  );
+  const key = toDateKey(day);
+  return todos.filter((todo) => todoOccursOnKey(todo, key));
 }
 
 export type InboxScope = "week" | "all";
@@ -41,12 +46,7 @@ export function todoInDateRange(
   rangeFrom: string,
   rangeTo: string,
 ): boolean {
-  for (const iso of [todo.due_date, todo.event_date]) {
-    if (!iso) continue;
-    const key = dueDateKey(iso);
-    if (key && key >= rangeFrom && key <= rangeTo) return true;
-  }
-  return false;
+  return todoOccursInRange(todo, rangeFrom, rangeTo);
 }
 
 export function inboxBusyDayKeys(
@@ -56,10 +56,8 @@ export function inboxBusyDayKeys(
 ): Set<string> {
   const keys = new Set<string>();
   for (const todo of todos) {
-    for (const iso of [todo.due_date, todo.event_date]) {
-      if (!iso) continue;
-      const key = dueDateKey(iso);
-      if (key && key >= rangeFrom && key <= rangeTo) keys.add(key);
+    for (const key of todoOccurrenceKeys(todo)) {
+      if (key >= rangeFrom && key <= rangeTo) keys.add(key);
     }
   }
   return keys;
@@ -75,8 +73,9 @@ export function groupInboxTodos(
   const overdue: TodoRow[] = [];
   const rest: TodoRow[] = [];
 
+  const selectedKey = toDateKey(selectedDay);
   for (const todo of todos) {
-    if (isDueOnDay(todo, selectedDay) || isEventOnDay(todo, selectedDay)) {
+    if (todoOccursOnKey(todo, selectedKey)) {
       today.push(todo);
       continue;
     }

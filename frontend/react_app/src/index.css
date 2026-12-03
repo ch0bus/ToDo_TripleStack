@@ -261,66 +261,81 @@ html[data-theme="dark"] .bg-app-modal {
   border-color: var(--priority-frame-low-hover);
 }
 .entity-tile {
-  height: 86px;
   container-type: inline-size;
 }
 .todo-tile-overdue {
   border-color: var(--app-danger);
 }
-.entity-tile-grid {
-  display: grid;
-  grid-template-columns: 1.5rem minmax(0, 1fr) minmax(4.75rem, max-content) 1.75rem;
-  grid-template-rows: 20px 18px 22px;
-  grid-template-areas:
-    "mark title when menu"
-    ". facts due ."
-    ". tags status status";
-  column-gap: 0.5rem;
-  row-gap: 0.25rem;
-  padding: 0.5rem 0.625rem;
-  align-items: center;
+.entity-tile-inner {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  flex-direction: column;
 }
-.entity-tile-when,
-.entity-tile-due,
-.entity-tile-status {
-  max-width: 8.5rem;
+.entity-tile-header,
+.entity-tile-footer {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.75rem;
+  min-height: 1.75rem;
+  padding: 0.375rem 0.875rem;
+  font-size: 0.75rem;
+  line-height: 1.25rem;
+  color: var(--app-text-subtle);
+}
+.entity-tile-header {
+  border-bottom: 1px solid var(--app-border);
+  border-top-right-radius: 0.5rem;
+  background: color-mix(in srgb, var(--app-surface-muted) 70%, transparent);
+}
+.entity-tile-footer {
+  margin-top: auto;
+  border-top: 1px solid var(--app-border);
+  border-bottom-right-radius: 0.5rem;
+  background: color-mix(in srgb, var(--app-surface-muted) 45%, transparent);
+}
+.entity-tile-body {
+  display: flex;
+  gap: 0.75rem;
+  padding: 0.75rem 0.875rem;
+}
+.entity-tile-fact {
+  flex-shrink: 0;
+  overflow: hidden;
+  max-width: 9rem;
+  border-radius: 9999px;
+  border: 1px solid var(--app-border);
+  padding: 0.05rem 0.4rem;
+  font-size: 0.6875rem;
+  line-height: 1rem;
+  color: var(--app-text-subtle);
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 .entity-tile-status-short {
   display: none;
 }
 .entity-tile-status {
-  grid-area: status;
   overflow: hidden;
   text-align: right;
   font-size: 0.75rem;
   font-weight: 600;
-  line-height: 1rem;
   text-overflow: ellipsis;
   white-space: nowrap;
+  max-width: 10rem;
 }
-.entity-tile-mark { grid-area: mark; }
-.entity-tile-title { grid-area: title; }
-.entity-tile-facts { grid-area: facts; }
-.entity-tile-tags { grid-area: tags; }
-.entity-tile-when { grid-area: when; }
-.entity-tile-menu { grid-area: menu; }
-.entity-tile-due { grid-area: due; }
 
 @container (max-width: 24rem) {
-  .entity-tile-grid {
-    grid-template-columns: 1.25rem minmax(0, 1fr) minmax(4.5rem, max-content) 1.5rem;
-    column-gap: 0.375rem;
-    padding: 0.4rem 0.5rem;
+  .entity-tile-header,
+  .entity-tile-footer {
+    padding-inline: 0.75rem;
   }
-  .entity-tile-title {
-    font-size: 0.875rem;
-  }
-  .entity-tile-when,
-  .entity-tile-due,
-  .entity-tile-status {
-    max-width: 7.25rem;
+  .entity-tile-body {
+    padding: 0.75rem;
   }
   .entity-tile-status {
+    max-width: 7.5rem;
     font-size: 0.6875rem;
   }
   .entity-tile-status-full {
@@ -329,9 +344,6 @@ html[data-theme="dark"] .bg-app-modal {
   .entity-tile-status-short {
     display: inline;
   }
-}
-.calendar-day-note {
-  box-shadow: inset 0 0 0 2px var(--calendar-note-frame);
 }
 .btn-primary {
   background-color: var(--app-accent);

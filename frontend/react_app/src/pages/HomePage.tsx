@@ -2,6 +2,7 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ArchiveCountLink } from "@/components/ArchiveCountLink";
+import { CalendarOccurrenceRow } from "@/components/CalendarOccurrenceRow";
 import { CreateAddMenu } from "@/components/CreateAddMenu";
 import { DashboardSidebar } from "@/components/DashboardSidebar";
 import { DayNoteEditor } from "@/components/DayNoteEditor";
@@ -16,6 +17,7 @@ import { MobileSidebarDrawer } from "@/components/MobileSidebarDrawer";
 import { SearchField } from "@/components/SearchField";
 import { SortBar } from "@/components/SortBar";
 import { InboxSkeleton } from "@/components/skeletons/InboxSkeleton";
+import { TodoItem } from "@/components/TodoItem";
 import { TodoList, type TodoRow } from "@/components/TodoList";
 import { WeekDayStrip } from "@/components/WeekDayStrip";
 import { apiFetch } from "@/lib/api";
@@ -23,9 +25,11 @@ import { getAccessToken } from "@/lib/auth";
 import {
   addDays,
   formatInboxDayTitle,
+  groupTodosForMonth,
   parseDateKey,
   startOfWeek,
   toDateKey,
+  type CalendarEntry,
 } from "@/lib/calendar";
 import { dayNotesMap, type DayNote } from "@/lib/dayNotes";
 import {
@@ -54,7 +58,7 @@ import {
   todoCompletedInRange,
   todoInDateRange,
 } from "@/lib/todoFilters";
-import { parseTodoSort, sortInboxDayTodos, sortTodos } from "@/lib/todoSort";
+import { parseTodoSort, sortInboxDayEntries, sortTodos } from "@/lib/todoSort";
 import type { TagOption } from "@/lib/tags";
 import { btnPrimary } from "@/lib/uiClasses";
 
@@ -73,6 +77,7 @@ function InboxSection({
   id,
   title,
   todos,
+  dayEntries,
   empty,
   lead,
   action,
@@ -86,6 +91,7 @@ function InboxSection({
   id: string;
   title: string;
   todos: TodoRow[];
+  dayEntries?: CalendarEntry[];
   empty: string;
   lead?: ReactNode;
   action?: ReactNode;
@@ -111,7 +117,28 @@ function InboxSection({
         {action}
       </div>
       {lead}
-      {todos.length > 0 ? (
+      {dayEntries && dayEntries.length > 0 ? (
+        <ul className="space-y-3">
+          {dayEntries.map((entry) =>
+            entry.virtual ? (
+              <CalendarOccurrenceRow
+                key={`${entry.todo.id}-${entry.dateKey}`}
+                todo={entry.todo}
+                dateKey={entry.dateKey}
+              />
+            ) : (
+              <TodoItem
+                key={entry.todo.id}
+                todo={entry.todo}
+                onUpdated={onUpdated}
+                onDeleted={onDeleted}
+                whenMode={whenMode}
+                occurrenceKey={entry.dateKey}
+              />
+            ),
+          )}
+        </ul>
+      ) : todos.length > 0 ? (
         reveal ? (
           <ListReveal items={todos}>
             {(visible) => (
@@ -298,9 +325,13 @@ export function HomePage() {
     () => groupInboxTodos(todos, selectedDate),
     [todos, selectedDate],
   );
-  const dayTodos = useMemo(
-    () => sortInboxDayTodos(grouped.today),
-    [grouped.today],
+  const dayEntries = useMemo(
+    () =>
+      sortInboxDayEntries(
+        groupTodosForMonth(todos, selectedKey, selectedKey).get(selectedKey) ??
+          [],
+      ),
+    [todos, selectedKey],
   );
   const restSort = parseTodoSort(searchParams.get("sort"), "new");
   const restPool = useMemo(() => {
@@ -348,6 +379,7 @@ export function HomePage() {
             groupEventsForRange(events, weekFrom, weekTo),
             weekFrom,
             weekTo,
+            todayKey >= weekFrom && todayKey <= weekTo ? todayKey : weekFrom,
           );
     return source.filter((entry) => !skipIds.has(entry.event.id));
   }, [
@@ -552,8 +584,9 @@ export function HomePage() {
               <InboxSection
                 id="inbox-today"
                 title={formatInboxDayTitle(selectedDate, today)}
-                todos={dayTodos}
-                count={dayTodos.length + dayEvents.length}
+                todos={[]}
+                dayEntries={dayEntries}
+                count={dayEntries.length + dayEvents.length}
                 whenMode="day"
                 empty={
                   dayEvents.length > 0

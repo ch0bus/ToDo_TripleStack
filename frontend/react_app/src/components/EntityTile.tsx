@@ -29,11 +29,14 @@ export function EntityTile({
   titleState,
   done,
   titleMuted,
-  when,
-  whenSub,
-  status,
-  statusShort,
-  facts,
+  headerLeft,
+  headerRight,
+  headerRightShort,
+  datetime,
+  datetimeFacts,
+  description,
+  created,
+  createdTitle,
   tags,
   menu,
 }: {
@@ -48,14 +51,21 @@ export function EntityTile({
   titleState?: object;
   done?: boolean;
   titleMuted?: boolean;
-  when: string;
-  whenSub?: string;
-  status?: string;
-  statusShort?: string;
-  facts?: string;
+  headerLeft?: string;
+  headerRight?: string;
+  headerRightShort?: string;
+  datetime: string;
+  datetimeFacts?: string[];
+  description: string;
+  created?: string;
+  createdTitle?: string;
   tags?: string[];
   menu?: ReactNode;
 }) {
+  const visibleTags = tags ?? [];
+  const facts = datetimeFacts ?? [];
+  const whenTitle = [datetime, ...facts].filter(Boolean).join(" ");
+
   return (
     <li
       className={
@@ -70,71 +80,95 @@ export function EntityTile({
         style={stripeStyle}
         aria-hidden
       />
-      <div className="entity-tile-grid min-w-0 flex-1">
-        <div className="entity-tile-mark flex items-center justify-center">
-          {mark}
+      <div className="entity-tile-inner">
+        <div className="entity-tile-header">
+          <span className="min-w-0 truncate" title={headerLeft}>
+            {headerLeft || "\u00a0"}
+          </span>
+          <span
+            className={
+              "entity-tile-status shrink-0 " +
+              (overdue ? "text-[var(--app-danger)]" : "text-app-muted")
+            }
+            title={headerRight}
+          >
+            {headerRight ? (
+              <>
+                <span className="entity-tile-status-full">{headerRight}</span>
+                <span className="entity-tile-status-short">
+                  {headerRightShort || headerRight}
+                </span>
+              </>
+            ) : (
+              "\u00a0"
+            )}
+          </span>
         </div>
-        <Link
-          to={titleTo}
-          state={titleState}
-          title={title}
-          className={
-            "entity-tile-title min-w-0 truncate text-[15px] font-medium leading-5 hover:text-app-accent " +
-            (done
-              ? "text-app-subtle line-through"
-              : titleMuted
-                ? "text-app-muted"
-                : "text-app")
-          }
-        >
-          {title}
-        </Link>
-        <div
-          className={
-            "entity-tile-status " +
-            (overdue ? "text-[var(--app-danger)]" : "text-app-muted")
-          }
-          title={status}
-        >
-          {status ? (
-            <>
-              <span className="entity-tile-status-full">{status}</span>
-              <span className="entity-tile-status-short">
-                {statusShort || status}
-              </span>
-            </>
-          ) : (
-            "\u00a0"
-          )}
-        </div>
-        <div
-          className="entity-tile-when min-w-0 truncate text-right text-xs leading-4 text-app-subtle"
-          title={[when, whenSub].filter(Boolean).join(" · ")}
-        >
-          {when || "\u00a0"}
-        </div>
-        <div className="entity-tile-menu flex items-center justify-end">{menu}</div>
-        <p
-          className="entity-tile-facts min-w-0 truncate text-[11px] leading-[18px] text-app-subtle"
-          title={facts}
-        >
-          {facts || "\u00a0"}
-        </p>
-        <p
-          className="entity-tile-due min-w-0 truncate text-right text-[11px] leading-[14px] text-app-subtle"
-          title={whenSub}
-        >
-          {whenSub || "\u00a0"}
-        </p>
-        <div className="entity-tile-tags flex h-[22px] min-w-0 items-center gap-1 overflow-hidden">
-          {(tags ?? []).map((tag) => (
-            <span
-              key={tag}
-              className="chip-default shrink-0 rounded-full border px-1.5 py-px text-[11px] leading-4"
+
+        <div className="entity-tile-body">
+          <div className="entity-tile-mark mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center">
+            {mark}
+          </div>
+          <div className="min-w-0 flex-1">
+            <div className="flex items-start gap-2">
+              <Link
+                to={titleTo}
+                state={titleState}
+                title={title}
+                className={
+                  "min-w-0 flex-1 truncate text-base font-medium leading-6 " +
+                  (done
+                    ? "text-app-subtle line-through"
+                    : titleMuted
+                      ? "text-app-subtle"
+                      : "text-app hover:text-app-accent")
+                }
+              >
+                {title}
+              </Link>
+              {menu ? (
+                <div className="flex shrink-0 items-center justify-end">{menu}</div>
+              ) : null}
+            </div>
+            <div
+              className="mt-2 flex min-w-0 items-center gap-1.5"
+              title={whenTitle}
             >
-              {tag}
-            </span>
-          ))}
+              <p className="min-w-0 truncate text-[13px] leading-5 text-app-muted">
+                {datetime}
+              </p>
+              {facts.map((fact) => (
+                <span key={fact} className="entity-tile-fact">
+                  {fact}
+                </span>
+              ))}
+            </div>
+            <p
+              className="mt-1.5 min-w-0 truncate text-[13px] leading-5 text-app-subtle"
+              title={description}
+            >
+              {description}
+            </p>
+            {visibleTags.length > 0 ? (
+              <div className="mt-2 flex min-w-0 items-center gap-1 overflow-hidden">
+                {visibleTags.map((tag) => (
+                  <span
+                    key={tag}
+                    className="chip-default shrink-0 rounded-full border px-2 py-0.5 text-[11px] leading-4"
+                  >
+                    {tag}
+                  </span>
+                ))}
+              </div>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="entity-tile-footer">
+          <span />
+          <span className="min-w-0 truncate" title={createdTitle || created}>
+            {created || "\u00a0"}
+          </span>
         </div>
       </div>
     </li>

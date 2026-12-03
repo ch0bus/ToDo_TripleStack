@@ -6,24 +6,37 @@ export function InboxSkeleton() {
         <div className="h-10 w-10 shrink-0 rounded-md border border-app bg-app-surface" />
         <div className="h-10 min-w-0 flex-1 rounded-md border border-app bg-app-surface" />
       </div>
-      <div className="space-y-2">
+      <div className="space-y-3">
         {Array.from({ length: 4 }).map((_, i) => (
           <div
             key={i}
-            className="entity-tile flex overflow-hidden rounded-lg border border-app bg-app-surface"
+            className="entity-tile flex rounded-lg border border-app bg-app-surface"
           >
             <div className="w-1 bg-app-border" />
-            <div className="entity-tile-grid min-w-0 flex-1">
-              <div className="entity-tile-mark h-4 w-4 justify-self-center rounded-full bg-app-border" />
-              <div className="entity-tile-title h-4 rounded bg-app-border" />
-              <div className="entity-tile-status h-3 w-16 justify-self-end rounded bg-app-border" />
-              <div className="entity-tile-when h-3 w-12 justify-self-end rounded bg-app-border" />
-              <div className="entity-tile-menu" />
-              <div className="entity-tile-facts h-2.5 w-24 rounded bg-app-border" />
-              <div className="entity-tile-due" />
-              <div className="entity-tile-tags flex h-[22px] items-center gap-1">
-                <div className="h-4 w-14 rounded-full bg-app-border" />
-                <div className="h-4 w-10 rounded-full bg-app-border" />
+            <div className="entity-tile-inner">
+              <div className="entity-tile-header">
+                <div className="h-3 w-20 rounded bg-app-border" />
+                <div className="h-3 w-16 rounded bg-app-border" />
+              </div>
+              <div className="entity-tile-body">
+                <div className="mt-0.5 h-5 w-5 shrink-0 rounded-full bg-app-border" />
+                <div className="min-w-0 flex-1">
+                  <div className="h-5 w-3/5 rounded bg-app-border" />
+                  <div className="mt-2 flex items-center gap-1.5">
+                    <div className="h-4 w-28 rounded bg-app-border" />
+                    <div className="h-4 w-16 rounded-full bg-app-border" />
+                    <div className="h-4 w-8 rounded-full bg-app-border" />
+                  </div>
+                  <div className="mt-1.5 h-4 w-4/5 rounded bg-app-border" />
+                  <div className="mt-2 flex items-center gap-1">
+                    <div className="h-5 w-14 rounded-full bg-app-border" />
+                    <div className="h-5 w-10 rounded-full bg-app-border" />
+                  </div>
+                </div>
+              </div>
+              <div className="entity-tile-footer">
+                <span />
+                <div className="h-3 w-24 rounded bg-app-border" />
               </div>
             </div>
           </div>

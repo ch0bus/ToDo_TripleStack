@@ -12,9 +12,8 @@ import {
   type EventEntry,
 } from "@/lib/events";
 import { eventPath, locationFrom } from "@/lib/nav";
-import { getRecurrenceFact } from "@/lib/recurrence";
 import { tagNames } from "@/lib/tags";
-import { eventTileWhen } from "@/lib/tileWhen";
+import { eventTileWhen, previewDescription } from "@/lib/tileWhen";
 
 interface EventItemProps {
   entry: EventEntry;
@@ -39,15 +38,16 @@ export function EventItem({
   const [confirmOpen, setConfirmOpen] = useState(false);
   const attended =
     entry.attended || isEventOccurrenceAttended(event, entry.occurrenceStartKey);
-  const { when, whenSub, status, statusShort, overdue } = eventTileWhen(
-    entry,
-    showDate ? "list" : "day",
-  );
-  const facts = virtual
-    ? event.recurrence && event.recurrence !== "never"
-      ? getRecurrenceFact(event.recurrence)
-      : "повтор"
-    : getRecurrenceFact(event.recurrence);
+  const {
+    datetime,
+    headerLeft,
+    headerRight,
+    headerRightShort,
+    created,
+    createdTitle,
+    overdue,
+  } = eventTileWhen(entry, showDate ? "list" : "day");
+  const preview = previewDescription(event.description);
 
   useEffect(() => {
     if (!menuOpen) return;
@@ -131,11 +131,14 @@ export function EventItem({
         title={event.title}
         titleTo={eventPath(event.id, entry.occurrenceStartKey)}
         titleState={{ from: locationFrom(location) }}
-        when={when}
-        whenSub={whenSub}
-        status={status}
-        statusShort={statusShort}
-        facts={facts}
+        titleMuted={attended}
+        headerLeft={headerLeft}
+        headerRight={headerRight}
+        headerRightShort={headerRightShort}
+        datetime={datetime}
+        description={preview.text}
+        created={created}
+        createdTitle={createdTitle}
         tags={tagNames(event.tags)}
         menu={
           <div ref={menuRef} className="relative">
