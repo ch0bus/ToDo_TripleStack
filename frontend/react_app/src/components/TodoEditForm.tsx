@@ -94,6 +94,7 @@ export function TodoEditForm({
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [confirmFuture, setConfirmFuture] = useState(false);
+  const [confirmAll, setConfirmAll] = useState(false);
 
   useEffect(() => {
     setTitle(todo.title);
@@ -129,9 +130,10 @@ export function TodoEditForm({
     );
   }
 
-  async function save(scope: "this" | "future") {
+  async function save(scope: "this" | "future" | "all") {
     const trimmed = title.trim();
-    if (!trimmed || !dirty) return;
+    if (!trimmed) return;
+    if (scope === "this" && !dirty) return;
 
     try {
       setLoading(true);
@@ -167,7 +169,11 @@ export function TodoEditForm({
       setTagIds(updated.tags?.map((t) => t.id) ?? []);
       onSaved(updated);
       pushToast(
-        scope === "future" ? "Сохранено для будущих дней" : "Изменения сохранены",
+        scope === "all"
+          ? "Сохранено для всей серии"
+          : scope === "future"
+            ? "Сохранено для будущих дней"
+            : "Изменения сохранены",
         "success",
       );
     } catch (err) {
@@ -184,21 +190,25 @@ export function TodoEditForm({
     await save("this");
   }
 
-  async function deleteFuture() {
+  async function deleteSeries(scope: "future" | "all") {
     try {
       setLoading(true);
       const res = await apiFetch(
-        `/todos/${todo.id}/?series_scope=future`,
+        `/todos/${todo.id}/?series_scope=${scope}`,
         { method: "DELETE" },
       );
       if (!res.ok && res.status !== 204) throw new Error("delete failed");
-      pushToast("Будущие дни серии удалены", "success");
+      pushToast(
+        scope === "all" ? "Серия удалена" : "Будущие дни серии удалены",
+        "success",
+      );
       navigate("/");
     } catch (err) {
       console.error(err);
       pushToast("Не удалось удалить серию", "error");
       setLoading(false);
       setConfirmFuture(false);
+      setConfirmAll(false);
     }
   }
 
@@ -423,25 +433,45 @@ export function TodoEditForm({
                   {loading ? "Сохранение..." : "Сохранить"}
                 </button>
               ) : null}
-              {todo.series_id && dirty ? (
-                <button
-                  type="button"
-                  disabled={loading || !title.trim()}
-                  onClick={() => void save("future")}
-                  className={btnSecondary + " w-full"}
-                >
-                  Применить к будущим
-                </button>
+              {todo.series_id ? (
+                <>
+                  <button
+                    type="button"
+                    disabled={loading || !title.trim()}
+                    onClick={() => void save("future")}
+                    className={btnSecondary + " w-full"}
+                  >
+                    Применить к будущим
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading || !title.trim()}
+                    onClick={() => void save("all")}
+                    className={btnSecondary + " w-full"}
+                  >
+                    Применить ко всем
+                  </button>
+                </>
               ) : null}
               {todo.series_id ? (
-                <button
-                  type="button"
-                  disabled={loading}
-                  onClick={() => setConfirmFuture(true)}
-                  className="w-full rounded-md px-4 py-2 text-sm text-[var(--app-danger)] hover:bg-red-500/10 disabled:opacity-50"
-                >
-                  Удалить будущие
-                </button>
+                <>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => setConfirmFuture(true)}
+                    className="w-full rounded-md px-4 py-2 text-sm text-[var(--app-danger)] hover:bg-red-500/10 disabled:opacity-50"
+                  >
+                    Удалить будущие
+                  </button>
+                  <button
+                    type="button"
+                    disabled={loading}
+                    onClick={() => setConfirmAll(true)}
+                    className="w-full rounded-md px-4 py-2 text-sm text-[var(--app-danger)] hover:bg-red-500/10 disabled:opacity-50"
+                  >
+                    Удалить все
+                  </button>
+                </>
               ) : null}
             </div>
           )}
@@ -452,8 +482,16 @@ export function TodoEditForm({
         title="Удалить будущие дни?"
         message={`«${todo.title}» и все более поздние дни этой серии будут удалены.`}
         loading={loading}
-        onConfirm={() => void deleteFuture()}
+        onConfirm={() => void deleteSeries("future")}
         onCancel={() => setConfirmFuture(false)}
+      />
+      <ConfirmDialog
+        open={confirmAll}
+        title="Удалить всю серию?"
+        message={`«${todo.title}» и все дни этой серии в периоде повтора будут удалены.`}
+        loading={loading}
+        onConfirm={() => void deleteSeries("all")}
+        onCancel={() => setConfirmAll(false)}
       />
     </form>
   );

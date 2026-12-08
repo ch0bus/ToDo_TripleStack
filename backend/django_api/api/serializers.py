@@ -26,8 +26,11 @@ from todos.models import (
     Recurrence,
 )
 from todos.series import (
+    SERIES_ALL,
     SERIES_FUTURE,
+    apply_event_to_all,
     apply_event_to_future,
+    apply_todo_to_all,
     apply_todo_to_future,
     expand_new_event,
     expand_new_todo,
@@ -153,10 +156,10 @@ class TodoSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
     tags = TagSerializer(many=True, read_only=True)
     subtasks_summary = serializers.SerializerMethodField()
     series_scope = serializers.ChoiceField(
-        choices=("this", "future"),
+        choices=("this", "future", "all"),
         required=False,
         write_only=True,
-        help_text="this — только эта строка; future — эта и будущие в серии",
+        help_text="this — только эта строка; future — эта и будущие; all — вся серия",
     )
     tag_ids = serializers.PrimaryKeyRelatedField(
         many=True,
@@ -275,6 +278,8 @@ class TodoSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
         instance = super().update(instance, validated_data)
         if scope == SERIES_FUTURE:
             apply_todo_to_future(instance)
+        elif scope == SERIES_ALL:
+            apply_todo_to_all(instance)
         return instance
 
     def _apply_completed_at(self, validated_data, previous_status):
@@ -631,10 +636,10 @@ class EventAttendanceWriteSerializer(serializers.Serializer):
 class EventSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
     attended_dates = serializers.SerializerMethodField()
     series_scope = serializers.ChoiceField(
-        choices=("this", "future"),
+        choices=("this", "future", "all"),
         required=False,
         write_only=True,
-        help_text="this — только это событие; future — это и будущие в серии",
+        help_text="this — только это событие; future — это и будущие; all — вся серия",
     )
     tags = TagSerializer(many=True, read_only=True)
     tag_ids = serializers.PrimaryKeyRelatedField(
@@ -736,6 +741,8 @@ class EventSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
         instance = super().update(instance, validated_data)
         if scope == SERIES_FUTURE:
             apply_event_to_future(instance)
+        elif scope == SERIES_ALL:
+            apply_event_to_all(instance)
         return instance
 
 

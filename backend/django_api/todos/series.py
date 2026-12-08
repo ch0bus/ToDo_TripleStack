@@ -15,6 +15,7 @@ HORIZON_DAYS = 90
 MAX_STEPS = 400
 SERIES_THIS = "this"
 SERIES_FUTURE = "future"
+SERIES_ALL = "all"
 
 
 def is_recurring(value: str | None) -> bool:
@@ -187,9 +188,10 @@ def expand_new_event(origin: Event) -> Event:
     return origin
 
 
-def apply_todo_to_future(origin: Todo) -> int:
-    day = todo_day(origin)
-    if not origin.series_id or day is None:
+def apply_todo_to_siblings(origin: Todo, *, from_day: date | None) -> int:
+    if not origin.series_id:
+        return 0
+    if from_day is not None and todo_day(origin) is None:
         return 0
     updated = 0
     siblings = Todo.objects.filter(
@@ -197,7 +199,9 @@ def apply_todo_to_future(origin: Todo) -> int:
     ).exclude(pk=origin.pk)
     for sib in siblings:
         sib_day = todo_day(sib)
-        if sib_day is None or sib_day < day:
+        if sib_day is None:
+            continue
+        if from_day is not None and sib_day < from_day:
             continue
         sib.title = origin.title
         sib.description = origin.description
@@ -220,10 +224,17 @@ def apply_todo_to_future(origin: Todo) -> int:
     return updated
 
 
-def apply_event_to_future(origin: Event) -> int:
+def apply_todo_to_future(origin: Todo) -> int:
+    return apply_todo_to_siblings(origin, from_day=todo_day(origin))
+
+
+def apply_todo_to_all(origin: Todo) -> int:
+    return apply_todo_to_siblings(origin, from_day=None)
+
+
+def apply_event_to_siblings(origin: Event, *, from_day: date | None) -> int:
     if not origin.series_id:
         return 0
-    day = event_day(origin)
     updated = 0
     duration = None
     if origin.end_at and origin.start_at and origin.end_at >= origin.start_at:
@@ -233,7 +244,7 @@ def apply_event_to_future(origin: Event) -> int:
     ).exclude(pk=origin.pk)
     for sib in siblings:
         sib_day = event_day(sib)
-        if sib_day < day:
+        if from_day is not None and sib_day < from_day:
             continue
         sib.title = origin.title
         sib.description = origin.description
@@ -247,6 +258,14 @@ def apply_event_to_future(origin: Event) -> int:
         sib.tags.set(origin.tags.all())
         updated += 1
     return updated
+
+
+def apply_event_to_future(origin: Event) -> int:
+    return apply_event_to_siblings(origin, from_day=event_day(origin))
+
+
+def apply_event_to_all(origin: Event) -> int:
+    return apply_event_to_siblings(origin, from_day=None)
 
 
 def delete_todo_future(origin: Todo) -> int:
@@ -274,6 +293,26 @@ def delete_event_future(origin: Event) -> int:
         if event_day(sib) >= day
     ]
     deleted, _ = Event.objects.filter(pk__in=ids).delete()
+    return deleted
+
+
+def delete_todo_series(origin: Todo) -> int:
+    if not origin.series_id:
+        origin.delete()
+        return 1
+    deleted, _ = Todo.objects.filter(
+        user=origin.user, series_id=origin.series_id
+    ).delete()
+    return deleted
+
+
+def delete_event_series(origin: Event) -> int:
+    if not origin.series_id:
+        origin.delete()
+        return 1
+    deleted, _ = Event.objects.filter(
+        user=origin.user, series_id=origin.series_id
+    ).delete()
     return deleted
 
 

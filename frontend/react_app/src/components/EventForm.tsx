@@ -58,7 +58,7 @@ export function EventForm({
     void loadTags();
   }, []);
 
-  async function save(scope: "this" | "future" = "this") {
+  async function save(scope: "this" | "future" | "all" = "this") {
     const trimmed = title.trim();
     if (!trimmed || !startAt) return;
     if (!isHexColor(color)) {
@@ -95,9 +95,11 @@ export function EventForm({
       onSaved?.(saved);
       pushToast(
         editing
-          ? scope === "future"
-            ? "Сохранено для будущих дней"
-            : "Событие сохранено"
+          ? scope === "all"
+            ? "Сохранено для всей серии"
+            : scope === "future"
+              ? "Сохранено для будущих дней"
+              : "Событие сохранено"
           : "Событие создано",
         "success",
       );
@@ -227,14 +229,24 @@ export function EventForm({
         {loading ? "Сохраняю..." : editing ? "Сохранить" : "Создать событие"}
       </button>
       {editing && event?.series_id ? (
-        <button
-          type="button"
-          disabled={loading || !title.trim() || !startAt}
-          onClick={() => void save("future")}
-          className={btnSecondary + " w-full"}
-        >
-          Применить к будущим
-        </button>
+        <>
+          <button
+            type="button"
+            disabled={loading || !title.trim() || !startAt}
+            onClick={() => void save("future")}
+            className={btnSecondary + " w-full"}
+          >
+            Применить к будущим
+          </button>
+          <button
+            type="button"
+            disabled={loading || !title.trim() || !startAt}
+            onClick={() => void save("all")}
+            className={btnSecondary + " w-full"}
+          >
+            Применить ко всем
+          </button>
+        </>
       ) : null}
     </form>
   );

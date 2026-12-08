@@ -857,3 +857,130 @@ class SeriesMaterializeTests(APITestCase):
         left = list(Todo.objects.filter(series_id=series_id))
         self.assertEqual(len(left), 1)
         self.assertEqual(left[0].id, ordered[0].id)
+
+    def test_apply_all_renames_earlier_todos(self):
+        first = self.client.post(
+            "/api/todos/",
+            {
+                "title": "Старое",
+                "recurrence": "weekly",
+                "due_date": "2026-03-02T18:00:00Z",
+            },
+            format="json",
+        ).data
+        origin = Todo.objects.get(pk=first["id"])
+        later = (
+            Todo.objects.filter(series_id=origin.series_id)
+            .exclude(pk=origin.pk)
+            .order_by("due_date")
+            .first()
+        )
+        res = self.client.patch(
+            f"/api/todos/{later.id}/",
+            {"title": "Новое", "series_scope": "all"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.data)
+        origin.refresh_from_db()
+        later.refresh_from_db()
+        self.assertEqual(origin.title, "Новое")
+        self.assertEqual(later.title, "Новое")
+
+    def test_delete_all_removes_series(self):
+        created = self.client.post(
+            "/api/todos/",
+            {
+                "title": "Серия",
+                "recurrence": "weekly",
+                "due_date": "2026-03-02T18:00:00Z",
+            },
+            format="json",
+        ).data
+        series_id = created["series_id"]
+        ordered = list(
+            Todo.objects.filter(series_id=series_id).order_by("due_date", "id")
+        )
+        res = self.client.delete(f"/api/todos/{ordered[1].id}/?series_scope=all")
+        self.assertEqual(res.status_code, 204)
+        self.assertEqual(Todo.objects.filter(series_id=series_id).count(), 0)
+
+    def test_apply_all_does_not_copy_todo_status(self):
+        created = self.client.post(
+            "/api/todos/",
+            {
+                "title": "Старое",
+                "recurrence": "weekly",
+                "due_date": "2026-03-02T18:00:00Z",
+            },
+            format="json",
+        ).data
+        origin = Todo.objects.get(pk=created["id"])
+        later = (
+            Todo.objects.filter(series_id=origin.series_id)
+            .exclude(pk=origin.pk)
+            .order_by("due_date")
+            .first()
+        )
+        later.status = Status.DONE
+        later.save(update_fields=["status"])
+        res = self.client.patch(
+            f"/api/todos/{origin.id}/",
+            {"title": "Новое", "status": Status.TODO, "series_scope": "all"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.data)
+        later.refresh_from_db()
+        self.assertEqual(later.title, "Новое")
+        self.assertEqual(later.status, Status.DONE)
+
+    def test_apply_all_renames_earlier_events(self):
+        first = self.client.post(
+            "/api/events/",
+            {
+                "title": "Старое",
+                "start_at": "2026-03-02T10:00:00Z",
+                "end_at": "2026-03-02T10:30:00Z",
+                "recurrence": "weekly",
+            },
+            format="json",
+        ).data
+        origin = Event.objects.get(pk=first["id"])
+        later = (
+            Event.objects.filter(series_id=origin.series_id)
+            .exclude(pk=origin.pk)
+            .order_by("start_at")
+            .first()
+        )
+        later.attended = True
+        later.save(update_fields=["attended"])
+        res = self.client.patch(
+            f"/api/events/{later.id}/",
+            {"title": "Новое", "series_scope": "all"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.data)
+        origin.refresh_from_db()
+        later.refresh_from_db()
+        self.assertEqual(origin.title, "Новое")
+        self.assertEqual(later.title, "Новое")
+        self.assertTrue(later.attended)
+        self.assertFalse(origin.attended)
+
+    def test_delete_all_removes_event_series(self):
+        created = self.client.post(
+            "/api/events/",
+            {
+                "title": "Серия",
+                "start_at": "2026-03-02T10:00:00Z",
+                "end_at": "2026-03-02T10:30:00Z",
+                "recurrence": "weekly",
+            },
+            format="json",
+        ).data
+        series_id = created["series_id"]
+        ordered = list(
+            Event.objects.filter(series_id=series_id).order_by("start_at", "id")
+        )
+        res = self.client.delete(f"/api/events/{ordered[1].id}/?series_scope=all")
+        self.assertEqual(res.status_code, 204)
+        self.assertEqual(Event.objects.filter(series_id=series_id).count(), 0)

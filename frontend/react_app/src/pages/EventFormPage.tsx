@@ -34,6 +34,7 @@ export function EventFormPage() {
   const [error, setError] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
   const [confirmFuture, setConfirmFuture] = useState(false);
+  const [confirmAll, setConfirmAll] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const occurrenceKey = editing
@@ -92,15 +93,19 @@ export function EventFormPage() {
     }
   }
 
-  async function remove(scope: "this" | "future" = "this") {
+  async function remove(scope: "this" | "future" | "all" = "this") {
     if (!id) return;
     try {
       setBusy(true);
-      const qs = scope === "future" ? "?series_scope=future" : "";
+      const qs = scope === "this" ? "" : `?series_scope=${scope}`;
       const res = await apiFetch(`/events/${id}/${qs}`, { method: "DELETE" });
       if (!res.ok && res.status !== 204) throw new Error("delete failed");
       pushToast(
-        scope === "future" ? "Будущие дни серии удалены" : "Событие удалено",
+        scope === "all"
+          ? "Серия удалена"
+          : scope === "future"
+            ? "Будущие дни серии удалены"
+            : "Событие удалено",
         "success",
       );
       navigate(backTo);
@@ -110,6 +115,7 @@ export function EventFormPage() {
       setBusy(false);
       setConfirmOpen(false);
       setConfirmFuture(false);
+      setConfirmAll(false);
     }
   }
 
@@ -211,14 +217,24 @@ export function EventFormPage() {
               </button>
             )}
             {editing && event?.series_id ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setConfirmFuture(true)}
-                className={btnDangerGhost + " mt-1"}
-              >
-                Удалить будущие
-              </button>
+              <>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirmFuture(true)}
+                  className={btnDangerGhost + " mt-1"}
+                >
+                  Удалить будущие
+                </button>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => setConfirmAll(true)}
+                  className={btnDangerGhost + " mt-1"}
+                >
+                  Удалить все
+                </button>
+              </>
             ) : null}
           </div>
         </div>
@@ -243,6 +259,18 @@ export function EventFormPage() {
         loading={busy}
         onConfirm={() => void remove("future")}
         onCancel={() => setConfirmFuture(false)}
+      />
+      <ConfirmDialog
+        open={confirmAll}
+        title="Удалить всю серию?"
+        message={
+          event
+            ? `«${event.title}» и все дни этой серии в периоде повтора будут удалены.`
+            : "Вся серия будет удалена."
+        }
+        loading={busy}
+        onConfirm={() => void remove("all")}
+        onCancel={() => setConfirmAll(false)}
       />
     </div>
   );

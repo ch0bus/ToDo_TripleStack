@@ -45,7 +45,14 @@ from todos.models import (
     DayNote,
     Event,
 )
-from todos.series import SERIES_FUTURE, delete_event_future, delete_todo_future
+from todos.series import (
+    SERIES_ALL,
+    SERIES_FUTURE,
+    delete_event_future,
+    delete_event_series,
+    delete_todo_future,
+    delete_todo_series,
+)
 from todos.shift_utils import (
     ensure_default_calendar,
     ensure_shift_layers,
@@ -411,11 +418,11 @@ class TodoViewSet(viewsets.ModelViewSet):
 
     @extend_schema(
         summary="Удалить задачу",
-        description="Удаляет задачу по ID. series_scope=future — эту и будущие в серии.",
+        description="Удаляет задачу по ID. series_scope=future — эту и будущие; all — всю серию.",
         parameters=[
             OpenApiParameter(
                 name="series_scope",
-                description="this (по умолчанию) или future",
+                description="this (по умолчанию), future или all",
                 required=False,
                 type=OpenApiTypes.STR,
             ),
@@ -423,8 +430,11 @@ class TodoViewSet(viewsets.ModelViewSet):
     )
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        if request.query_params.get("series_scope") == SERIES_FUTURE:
+        scope = request.query_params.get("series_scope")
+        if scope == SERIES_FUTURE:
             delete_todo_future(instance)
+        elif scope == SERIES_ALL:
+            delete_todo_series(instance)
         else:
             instance.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
@@ -812,8 +822,11 @@ class EventViewSet(viewsets.ModelViewSet):
 
     def destroy(self, request, *args, **kwargs):
         instance = self.get_object()
-        if request.query_params.get("series_scope") == SERIES_FUTURE:
+        scope = request.query_params.get("series_scope")
+        if scope == SERIES_FUTURE:
             delete_event_future(instance)
+        elif scope == SERIES_ALL:
+            delete_event_series(instance)
         else:
             instance.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
