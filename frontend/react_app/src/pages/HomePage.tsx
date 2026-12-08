@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { Link, useLocation, useSearchParams } from "react-router-dom";
 
 import { ArchiveCountLink } from "@/components/ArchiveCountLink";
 import { CreateAddMenu } from "@/components/CreateAddMenu";
@@ -13,7 +13,6 @@ import { ChoiceChip } from "@/components/FormFields";
 import { ListReveal } from "@/components/ListReveal";
 import { LoadingBar } from "@/components/LoadingBar";
 import { MobileSidebarDrawer } from "@/components/MobileSidebarDrawer";
-import { SearchField } from "@/components/SearchField";
 import { SortBar } from "@/components/SortBar";
 import { InboxSkeleton } from "@/components/skeletons/InboxSkeleton";
 import { TodoItem } from "@/components/TodoItem";
@@ -178,9 +177,8 @@ function InboxScopeSwitch({
 }
 
 export function HomePage() {
-  const { registerFiltersToggle } = useAppShell();
+  const { registerFiltersToggle, registerAddTarget } = useAppShell();
   const location = useLocation();
-  const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
   const [todos, setTodos] = useState<TodoRow[]>([]);
   const [tags, setTags] = useState<TagOption[]>([]);
@@ -201,7 +199,6 @@ export function HomePage() {
   const weekFrom = toDateKey(weekStart);
   const weekTo = toDateKey(addDays(weekStart, 6));
   const [sidebarOpen, setSidebarOpen] = useState(false);
-  const [searchInput, setSearchInput] = useState("");
 
   const hasToken = !!getAccessToken();
   const status = searchParams.get("status") ?? undefined;
@@ -415,6 +412,16 @@ export function HomePage() {
       : { from: weekFrom, to: weekTo, tag };
   const notesByDay = useMemo(() => dayNotesMap(weekNotes), [weekNotes]);
   const dayNote = notesByDay.get(selectedKey) ?? null;
+
+  useEffect(() => {
+    registerAddTarget({
+      day: selectedKey,
+      hasNote: Boolean(dayNote),
+      attachDayToTodo: false,
+    });
+    return () => registerAddTarget(null);
+  }, [selectedKey, dayNote, registerAddTarget]);
+
   const noteDays = useMemo(() => {
     const keys = new Set<string>();
     for (const note of weekNotes) {
@@ -536,19 +543,10 @@ export function HomePage() {
           ) : (
             <>
           <div className="relative">
-          <SearchField
-            value={searchInput}
-            onChange={setSearchInput}
-            onSubmit={(query) => {
-              navigate(query ? `/search?q=${encodeURIComponent(query)}` : "/search");
-            }}
-          />
-          <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 translate-y-full">
+          <div className="pointer-events-none absolute inset-x-0 -top-1 z-10">
             <LoadingBar active={refreshing} />
           </div>
-          </div>
-
-          <div className="flex min-w-0 w-full items-center gap-2">
+          <div className="hidden min-w-0 w-full items-center gap-2 sm:flex">
             <FilterBar />
             <CreateAddMenu
               className="min-w-0 flex-1"
@@ -556,6 +554,7 @@ export function HomePage() {
               hasNote={Boolean(dayNote)}
               attachDayToTodo={false}
             />
+          </div>
           </div>
 
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">

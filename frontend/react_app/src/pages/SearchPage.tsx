@@ -4,7 +4,6 @@ import { useSearchParams } from "react-router-dom";
 import { DayNoteList } from "@/components/DayNoteList";
 import { EventList } from "@/components/EventList";
 import { LoadingBar } from "@/components/LoadingBar";
-import { SearchField } from "@/components/SearchField";
 import { TodoList, type TodoRow } from "@/components/TodoList";
 import { apiFetch } from "@/lib/api";
 import { type DayNote } from "@/lib/dayNotes";
@@ -23,34 +22,12 @@ interface SearchResponse {
 const emptyResult: SearchResponse = { q: "", todos: [], events: [], notes: [] };
 
 export function SearchPage() {
-  const [searchParams, setSearchParams] = useSearchParams();
+  const [searchParams] = useSearchParams();
   const q = (searchParams.get("q") ?? "").trim();
-  const [input, setInput] = useState(q);
   const [loading, setLoading] = useState(Boolean(q));
   const [refreshing, setRefreshing] = useState(false);
   const [error, setError] = useState("");
   const [result, setResult] = useState<SearchResponse>(emptyResult);
-
-  useEffect(() => {
-    setInput(q);
-  }, [q]);
-
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const trimmed = input.trim();
-      if (trimmed === q) return;
-      setSearchParams(
-        (prev) => {
-          const next = new URLSearchParams(prev);
-          if (trimmed) next.set("q", trimmed);
-          else next.delete("q");
-          return next;
-        },
-        { replace: true },
-      );
-    }, 350);
-    return () => window.clearTimeout(timer);
-  }, [input, q, setSearchParams]);
 
   useEffect(() => {
     if (!q) {
@@ -93,28 +70,11 @@ export function SearchPage() {
   const total =
     result.todos.length + result.events.length + result.notes.length;
 
-  function submitQuery(query: string) {
-    setSearchParams(
-      (prev) => {
-        const next = new URLSearchParams(prev);
-        if (query) next.set("q", query);
-        else next.delete("q");
-        return next;
-      },
-      { replace: true },
-    );
-  }
-
   return (
     <div className="mx-auto min-w-0 max-w-6xl px-4 py-6 md:py-8">
       <div className="relative space-y-6">
         <div>
           <h1 className="mb-3 text-2xl font-semibold">Поиск</h1>
-          <SearchField
-            value={input}
-            onChange={setInput}
-            onSubmit={submitQuery}
-          />
           <div className="pointer-events-none absolute inset-x-0 z-10">
             <LoadingBar active={refreshing} />
           </div>

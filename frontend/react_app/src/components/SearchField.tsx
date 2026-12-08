@@ -1,6 +1,6 @@
 import { inputClass } from "@/lib/uiClasses";
 
-function SearchIcon() {
+export function SearchIcon({ className = "h-5 w-5" }: { className?: string }) {
   return (
     <svg
       xmlns="http://www.w3.org/2000/svg"
@@ -10,7 +10,7 @@ function SearchIcon() {
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="h-5 w-5"
+      className={className}
       aria-hidden
     >
       <circle cx="11" cy="11" r="6.5" />
@@ -24,12 +24,19 @@ export function SearchField({
   onChange,
   onSubmit,
   placeholder = "Поиск задач, событий, заметок",
+  compact,
+  autoFocus,
 }: {
   value: string;
   onChange: (value: string) => void;
   onSubmit: (query: string) => void;
   placeholder?: string;
+  compact?: boolean;
+  autoFocus?: boolean;
 }) {
+  const height = compact ? "h-9 pr-9" : "h-10 pr-11";
+  const btnSize = compact ? "h-9 w-9" : "h-10 w-10";
+
   return (
     <form
       role="search"
@@ -50,9 +57,12 @@ export function SearchField({
           }
         }}
         placeholder={placeholder}
+        autoFocus={autoFocus}
         className={
           inputClass +
-          " h-10 pr-11 [&::-webkit-search-cancel-button]:hidden"
+          " " +
+          height +
+          " [&::-webkit-search-cancel-button]:hidden"
         }
         aria-label={placeholder}
         autoComplete="off"
@@ -60,7 +70,10 @@ export function SearchField({
       <button
         type="submit"
         aria-label="Искать"
-        className="absolute right-0 top-0 flex h-10 w-10 items-center justify-center rounded-md text-app-muted hover:bg-app-surface-muted hover:text-app"
+        className={
+          "absolute right-0 top-0 flex items-center justify-center rounded-md text-app-muted hover:bg-app-surface-muted hover:text-app " +
+          btnSize
+        }
       >
         <SearchIcon />
       </button>

@@ -130,7 +130,7 @@ function CalendarSkeleton() {
 }
 
 export function CalendarPage() {
-  const { registerFiltersToggle } = useAppShell();
+  const { registerFiltersToggle, registerAddTarget } = useAppShell();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -328,6 +328,16 @@ export function CalendarPage() {
   const splitCorners = bothShiftLayersVisible(hiddenPositions);
   const selectedMarks = shiftsByDay.get(selectedKey);
   const selectedNote = notesByDay.get(selectedKey);
+
+  useEffect(() => {
+    registerAddTarget({
+      day: selectedKey,
+      hasNote: Boolean(selectedNote),
+      attachDayToTodo: true,
+    });
+    return () => registerAddTarget(null);
+  }, [selectedKey, selectedNote, registerAddTarget]);
+
   const activeLayer =
     shiftLayers.find((layer) => layer.id === activeLayerId) ?? shiftLayers[0];
   const activeKinds = useMemo(
@@ -902,7 +912,7 @@ export function CalendarPage() {
                   onChange={handleShiftCalendarChange}
                   onCreate={() => void handleCreateShiftCalendar()}
                 />
-                <div className="w-full md:w-auto md:min-w-[10rem]">
+                <div className="hidden w-full sm:block md:w-auto md:min-w-[10rem]">
                   <CreateAddMenu
                     day={selectedKey}
                     hasNote={Boolean(selectedNote)}

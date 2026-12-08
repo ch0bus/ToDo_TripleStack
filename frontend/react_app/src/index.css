@@ -22,6 +22,7 @@ html[data-theme="light"] {
   --app-accent-soft: #ede6ff;
   --app-on-accent: #ffffff;
   --app-header-bg: rgb(255 255 255 / 0.8);
+  --app-bottom-nav-bg: rgb(255 255 255 / 0.97);
   --app-shadow: 0 8px 24px rgb(42 20 84 / 0.08);
   --app-input-bg: rgb(255 255 255 / 0.88);
   --app-danger: #dc2626;
@@ -70,6 +71,7 @@ html[data-theme="dark"] {
   --app-accent-soft: rgb(30 64 175 / 0.4);
   --app-on-accent: #ffffff;
   --app-header-bg: rgb(11 18 36 / 0.72);
+  --app-bottom-nav-bg: rgb(11 18 36 / 0.96);
   --app-shadow: 0 10px 28px rgb(2 6 16 / 0.45);
   --app-input-bg: rgb(8 14 28 / 0.7);
   --app-danger: #f87171;
@@ -390,4 +392,41 @@ button.entity-tile-fact-btn:focus-visible {
 .loading-bar-indeterminate {
   width: 32%;
   animation: loading-bar 1.05s ease-in-out infinite;
+}
+
+.mobile-bottom-nav {
+  display: none;
+}
+@media (max-width: 639px) {
+  .mobile-bottom-nav {
+    position: fixed;
+    right: 0;
+    bottom: 0;
+    left: 0;
+    z-index: 30;
+    display: grid;
+    grid-template-columns: repeat(4, minmax(0, 1fr));
+    align-items: stretch;
+    height: calc(3.5rem + env(safe-area-inset-bottom, 0px));
+    border-top: 1px solid var(--app-border);
+    background: var(--app-bottom-nav-bg);
+    padding-bottom: env(safe-area-inset-bottom, 0px);
+    backdrop-filter: blur(8px);
+    -webkit-backdrop-filter: blur(8px);
+  }
+}
+.mobile-bottom-nav-tab {
+  display: flex;
+  height: 3.5rem;
+  width: 100%;
+  min-width: 0;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 0.15rem;
+  padding: 0 0.2rem;
+  font-size: 0.625rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
 }

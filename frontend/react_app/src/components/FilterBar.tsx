@@ -26,10 +26,17 @@ function FilterIcon() {
   );
 }
 
-export function FilterBar() {
+export function FilterBar({
+  variant = "icon",
+  menuPlacement = "down",
+}: {
+  variant?: "icon" | "nav";
+  menuPlacement?: "down" | "up";
+} = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [open, setOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
+  const nav = variant === "nav";
 
   const currentPriority = searchParams.get("priority") ?? "";
   const active = Boolean(currentPriority);
@@ -71,7 +78,10 @@ export function FilterBar() {
   }, [open]);
 
   return (
-    <div ref={rootRef} className="relative shrink-0">
+    <div
+      ref={rootRef}
+      className={nav ? "relative min-w-0" : "relative shrink-0"}
+    >
       <button
         type="button"
         aria-expanded={open}
@@ -79,26 +89,37 @@ export function FilterBar() {
         aria-label="Фильтр по приоритету"
         onClick={() => setOpen((value) => !value)}
         className={
-          "relative flex h-10 w-10 items-center justify-center rounded-md border " +
-          (active || open
-            ? "border-app-strong bg-app-surface-muted text-app"
-            : "border-app text-app-muted hover:bg-app-surface-muted hover:text-app")
+          nav
+            ? "mobile-bottom-nav-tab " +
+              (active || open ? "text-app" : "text-app-muted")
+            : "relative flex h-10 w-10 items-center justify-center rounded-md border " +
+              (active || open
+                ? "border-app-strong bg-app-surface-muted text-app"
+                : "border-app text-app-muted hover:bg-app-surface-muted hover:text-app")
         }
       >
-        <FilterIcon />
-        {active && (
-          <span
-            className="absolute right-1.5 top-1.5 h-1.5 w-1.5 rounded-full bg-[var(--app-accent)]"
-            aria-hidden
-          />
-        )}
+        <span className="relative flex h-5 w-5 items-center justify-center">
+          <FilterIcon />
+          {active ? (
+            <span
+              className="absolute -right-0.5 -top-0.5 h-1.5 w-1.5 rounded-full bg-[var(--app-accent)]"
+              aria-hidden
+            />
+          ) : null}
+        </span>
+        {nav ? <span>Фильтр</span> : null}
       </button>
 
       {open && (
         <div
           role="dialog"
           aria-label="Приоритет"
-          className="absolute left-0 z-40 mt-1 w-64 rounded-xl border border-app bg-app-modal p-3 shadow-app"
+          className={
+            "absolute z-40 w-64 rounded-xl border border-app bg-app-modal p-3 shadow-app " +
+            (menuPlacement === "up"
+              ? "bottom-full left-0 mb-2"
+              : "left-0 top-full mt-1")
+          }
         >
           <div className="space-y-1">
             <div className="flex items-center gap-1.5">
