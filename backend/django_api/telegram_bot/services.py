@@ -11,7 +11,8 @@ from django.utils import timezone
 from rest_framework.exceptions import ValidationError
 
 from todos.event_occurrence import missed_event_marks
-from todos.models import DayNote, Event, EventAttendance, Status, Todo
+from todos.models import DayNote, Event, Status, Todo
+from todos.series import event_day
 
 from .client import (
     TelegramAPIError,
@@ -189,13 +190,12 @@ def events_for_day(user, day, bot: TelegramBot | None = None):
     start, end = day_bounds(day, bot)
     return list(
         Event.objects.filter(user=user, start_at__gte=start, start_at__lt=end)
-        .prefetch_related("attendances")
         .order_by("start_at", "id")
     )
 
 
 def _attended_on(event: Event, day) -> bool:
-    return any(row.occurrence_date == day for row in event.attendances.all())
+    return bool(event.attended)
 
 
 def day_event_marks(events, day):
@@ -203,7 +203,7 @@ def day_event_marks(events, day):
 
 
 def user_missed_event_marks(user, bot: TelegramBot | None):
-    events = Event.objects.filter(user=user).prefetch_related("attendances")
+    events = Event.objects.filter(user=user)
     return missed_event_marks(events, local_now(bot), bot_tz(bot))
 
 
@@ -222,11 +222,22 @@ def _merge_event_marks(*groups):
 
 def overdue_todos(user, day, bot: TelegramBot | None = None):
     start, _ = day_bounds(day, bot)
-    return list(
+    rows = list(
         Todo.objects.filter(user=user, due_date__lt=start)
         .exclude(status=Status.DONE)
-        .order_by("due_date", "id")[:15]
+        .order_by("due_date", "id")
     )
+    seen: set[str] = set()
+    unique = []
+    for todo in rows:
+        key = str(todo.series_id) if todo.series_id else f"id:{todo.id}"
+        if key in seen:
+            continue
+        seen.add(key)
+        unique.append(todo)
+        if len(unique) >= 15:
+            break
+    return unique
 
 
 def format_today(user, bot: TelegramBot | None = None) -> str:
@@ -879,13 +890,19 @@ def attend_event_callback(
     if event is None:
         answer_callback(bot.token, callback_id, "Нет такого события")
         return
-    _, created = EventAttendance.objects.get_or_create(
-        event=event,
-        occurrence_date=day,
-    )
-    if not created:
+    if event.series_id and event_day(event) != day:
+        sibling = Event.objects.filter(
+            user=bot.user,
+            series_id=event.series_id,
+            start_at__date=day,
+        ).first()
+        if sibling:
+            event = sibling
+    if event.attended:
         answer_callback(bot.token, callback_id, "Уже отмечено")
         return
+    event.attended = True
+    event.save(update_fields=["attended", "updated_at"])
     answer_callback(bot.token, callback_id, "Отмечено")
     send_message(bot.token, chat_id, f"«{event.title}» отмечено как посещённое.")
 
@@ -1072,10 +1089,18 @@ def send_morning_digests() -> int:
 
 
 def run_tick() -> dict:
+    from todos.series import extend_open_series
+
+    extended = extend_open_series()
     due = send_due_reminders()
     events = send_event_reminders()
     digest = send_morning_digests()
-    return {"due": due, "events": events, "digest": digest}
+    return {
+        "due": due,
+        "events": events,
+        "digest": digest,
+        "series": extended,
+    }
 
 
 def poll_bot(bot: TelegramBot, timeout: int = 0) -> int:

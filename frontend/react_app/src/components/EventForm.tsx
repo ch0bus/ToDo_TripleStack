@@ -14,7 +14,7 @@ import {
 import { type RecurrenceValue } from "@/lib/recurrence";
 import { isHexColor } from "@/lib/shifts";
 import type { TagOption } from "@/lib/tags";
-import { btnPrimary, propertyControlClass } from "@/lib/uiClasses";
+import { btnPrimary, btnSecondary, propertyControlClass } from "@/lib/uiClasses";
 import { toDatetimeLocalValue } from "@/lib/utils";
 
 interface EventFormProps {
@@ -58,8 +58,7 @@ export function EventForm({
     void loadTags();
   }, []);
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function save(scope: "this" | "future" = "this") {
     const trimmed = title.trim();
     if (!trimmed || !startAt) return;
     if (!isHexColor(color)) {
@@ -76,7 +75,7 @@ export function EventForm({
     try {
       setLoading(true);
       setError("");
-      const body = {
+      const body: Record<string, unknown> = {
         title: trimmed,
         description: description.trim(),
         start_at: startIso,
@@ -86,6 +85,7 @@ export function EventForm({
         color,
         tag_ids: tagIds,
       };
+      if (event) body.series_scope = scope;
       const res = await apiFetch(event ? `/events/${event.id}/` : "/events/", {
         method: event ? "PATCH" : "POST",
         body: JSON.stringify(body),
@@ -93,7 +93,14 @@ export function EventForm({
       if (!res.ok) throw new Error("save failed");
       const saved = (await res.json()) as CalendarEvent;
       onSaved?.(saved);
-      pushToast(editing ? "Событие сохранено" : "Событие создано", "success");
+      pushToast(
+        editing
+          ? scope === "future"
+            ? "Сохранено для будущих дней"
+            : "Событие сохранено"
+          : "Событие создано",
+        "success",
+      );
     } catch (err) {
       console.error(err);
       setError("Не удалось сохранить событие");
@@ -101,6 +108,11 @@ export function EventForm({
     } finally {
       setLoading(false);
     }
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    await save("this");
   }
 
   return (
@@ -170,6 +182,13 @@ export function EventForm({
           onChange={setRecurrence}
           className={propertyControlClass}
         />
+        {recurrence !== "never" ? (
+          <p className="text-[10px] leading-snug text-app-subtle">
+            {editing
+              ? "Правило серии. Сохранение меняет только этот день."
+              : "Создаст обычные события на каждый день повтора, на 90 дней вперёд."}
+          </p>
+        ) : null}
       </PropertyField>
 
       <PropertyField label="Цвет">
@@ -207,6 +226,16 @@ export function EventForm({
       >
         {loading ? "Сохраняю..." : editing ? "Сохранить" : "Создать событие"}
       </button>
+      {editing && event?.series_id ? (
+        <button
+          type="button"
+          disabled={loading || !title.trim() || !startAt}
+          onClick={() => void save("future")}
+          className={btnSecondary + " w-full"}
+        >
+          Применить к будущим
+        </button>
+      ) : null}
     </form>
   );
 }

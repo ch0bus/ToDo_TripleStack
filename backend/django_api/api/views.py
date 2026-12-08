@@ -36,7 +36,6 @@ from todos.models import (
     Tag,
     Subtask,
     Status,
-    Recurrence,
     ShiftCalendar,
     ShiftKind,
     ShiftLayer,
@@ -45,8 +44,8 @@ from todos.models import (
     ShiftDayBonus,
     DayNote,
     Event,
-    EventAttendance,
 )
+from todos.series import SERIES_FUTURE, delete_event_future, delete_todo_future
 from todos.shift_utils import (
     ensure_default_calendar,
     ensure_shift_layers,
@@ -112,7 +111,7 @@ def _optional_date_range(params) -> tuple[date | None, date | None]:
 
 
 def _filter_todos_for_calendar(qs, start: date, end: date):
-    """Задачи, которые могут стоять в окне, плюс без даты (блок «Без даты»)."""
+    """Задачи, которые стоят в окне своей датой, плюс без даты (блок «Без даты»)."""
     pad_start = start - timedelta(days=1)
     pad_end = end + timedelta(days=1)
     undated = Q(event_date__isnull=True, due_date__isnull=True)
@@ -121,25 +120,20 @@ def _filter_todos_for_calendar(qs, start: date, end: date):
     once = (has_event & Q(event_date__date__gte=pad_start, event_date__date__lte=pad_end)) | (
         due_only & Q(due_date__date__gte=pad_start, due_date__date__lte=pad_end)
     )
-    recurring = ~Q(recurrence=Recurrence.NEVER)
-    window = recurring & Q(created_at__date__lte=pad_end) & (
-        (has_event & Q(event_date__date__gte=pad_start))
-        | (due_only & Q(due_date__date__gte=pad_start))
-    )
-    return qs.filter(undated | once | window)
+    return qs.filter(undated | once)
 
 
 def _filter_events_for_calendar(qs, start: date, end: date):
-    """Разовые события, пересекающие окно, и повторы, начавшиеся не позже to."""
+    """События, пересекающие окно своей датой начала/конца."""
     pad_start = start - timedelta(days=1)
     pad_end = end + timedelta(days=1)
-    never = Q(recurrence=Recurrence.NEVER)
-    one_shot = never & Q(start_at__date__lte=pad_end) & (
-        Q(end_at__date__gte=pad_start)
-        | Q(end_at__isnull=True, start_at__date__gte=pad_start)
+    return qs.filter(
+        Q(start_at__date__lte=pad_end)
+        & (
+            Q(end_at__date__gte=pad_start)
+            | Q(end_at__isnull=True, start_at__date__gte=pad_start)
+        )
     )
-    repeating = ~never & Q(start_at__date__lte=pad_end)
-    return qs.filter(one_shot | repeating)
 
 
 class RegisterView(generics.CreateAPIView):
@@ -417,10 +411,23 @@ class TodoViewSet(viewsets.ModelViewSet):
 
     @extend_schema(
         summary="Удалить задачу",
-        description="Удаляет задачу по ID.",
+        description="Удаляет задачу по ID. series_scope=future — эту и будущие в серии.",
+        parameters=[
+            OpenApiParameter(
+                name="series_scope",
+                description="this (по умолчанию) или future",
+                required=False,
+                type=OpenApiTypes.STR,
+            ),
+        ],
     )
     def destroy(self, request, *args, **kwargs):
-        return super().destroy(request, *args, **kwargs)
+        instance = self.get_object()
+        if request.query_params.get("series_scope") == SERIES_FUTURE:
+            delete_todo_future(instance)
+        else:
+            instance.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class TagViewSet(viewsets.ModelViewSet):
@@ -762,7 +769,6 @@ class EventViewSet(viewsets.ModelViewSet):
 
     def get_queryset(self):
         qs = Event.objects.filter(user=self.request.user).prefetch_related(
-            "attendances",
             "tags",
         )
         tag_id = self.request.query_params.get("tag")
@@ -790,7 +796,7 @@ class EventViewSet(viewsets.ModelViewSet):
         return super().list(request, *args, **kwargs)
 
     @extend_schema(
-        summary="Отметить посещение вхождения",
+        summary="Отметить посещение экземпляра",
         request=EventAttendanceWriteSerializer,
         responses={200: EventSerializer},
     )
@@ -799,23 +805,18 @@ class EventViewSet(viewsets.ModelViewSet):
         event = self.get_object()
         writer = EventAttendanceWriteSerializer(data=request.data)
         writer.is_valid(raise_exception=True)
-        day = writer.validated_data["occurrence_date"]
-        if writer.validated_data["attended"]:
-            EventAttendance.objects.get_or_create(
-                event=event,
-                occurrence_date=day,
-            )
-        else:
-            EventAttendance.objects.filter(
-                event=event,
-                occurrence_date=day,
-            ).delete()
-        event = (
-            Event.objects.filter(pk=event.pk)
-            .prefetch_related("attendances", "tags")
-            .get()
-        )
+        event.attended = writer.validated_data["attended"]
+        event.save(update_fields=["attended", "updated_at"])
+        event = Event.objects.filter(pk=event.pk).prefetch_related("tags").get()
         return Response(EventSerializer(event, context={"request": request}).data)
+
+    def destroy(self, request, *args, **kwargs):
+        instance = self.get_object()
+        if request.query_params.get("series_scope") == SERIES_FUTURE:
+            delete_event_future(instance)
+        else:
+            instance.delete()
+        return Response(status=status.HTTP_204_NO_CONTENT)
 
 
 class DayNotesView(APIView):
@@ -925,7 +926,7 @@ class SearchView(APIView):
                 | Q(description__icontains=q)
                 | Q(tags__tag_name__icontains=q)
             )
-            .prefetch_related("attendances", "tags")
+            .prefetch_related("tags")
             .distinct()
             .order_by("start_at", "id")[:SEARCH_LIMIT]
         )

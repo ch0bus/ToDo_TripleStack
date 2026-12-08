@@ -10,17 +10,19 @@ export function InboxSkeleton() {
         {Array.from({ length: 4 }).map((_, i) => (
           <div
             key={i}
-            className="entity-tile flex rounded-lg border border-app bg-app-surface"
+            className="entity-tile flex flex-col rounded-lg border border-app bg-app-surface"
           >
-            <div className="w-1 bg-app-border" />
             <div className="entity-tile-inner">
               <div className="entity-tile-header">
-                <div className="h-3 w-20 rounded bg-app-border" />
+                <div className="flex min-w-0 items-center gap-1.5">
+                  <div className="h-5 w-5 shrink-0 rounded-full bg-app-border" />
+                  <div className="h-3 w-20 rounded bg-app-border" />
+                </div>
                 <div className="h-3 w-16 rounded bg-app-border" />
               </div>
               <div className="entity-tile-body">
-                <div className="mt-0.5 h-5 w-5 shrink-0 rounded-full bg-app-border" />
-                <div className="min-w-0 flex-1">
+                <div className="entity-tile-stripe bg-app-border" />
+                <div className="entity-tile-body-main">
                   <div className="h-5 w-3/5 rounded bg-app-border" />
                   <div className="mt-2 flex items-center gap-1.5">
                     <div className="h-4 w-28 rounded bg-app-border" />

@@ -33,6 +33,7 @@ export function EventFormPage() {
   const [loading, setLoading] = useState(editing);
   const [error, setError] = useState("");
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmFuture, setConfirmFuture] = useState(false);
   const [busy, setBusy] = useState(false);
 
   const occurrenceKey = editing
@@ -91,19 +92,24 @@ export function EventFormPage() {
     }
   }
 
-  async function remove() {
+  async function remove(scope: "this" | "future" = "this") {
     if (!id) return;
     try {
       setBusy(true);
-      const res = await apiFetch(`/events/${id}/`, { method: "DELETE" });
+      const qs = scope === "future" ? "?series_scope=future" : "";
+      const res = await apiFetch(`/events/${id}/${qs}`, { method: "DELETE" });
       if (!res.ok && res.status !== 204) throw new Error("delete failed");
-      pushToast("Событие удалено", "success");
+      pushToast(
+        scope === "future" ? "Будущие дни серии удалены" : "Событие удалено",
+        "success",
+      );
       navigate(backTo);
     } catch (e) {
       console.error(e);
       pushToast("Не удалось удалить событие", "error");
       setBusy(false);
       setConfirmOpen(false);
+      setConfirmFuture(false);
     }
   }
 
@@ -204,6 +210,16 @@ export function EventFormPage() {
                 Удалить
               </button>
             )}
+            {editing && event?.series_id ? (
+              <button
+                type="button"
+                disabled={busy}
+                onClick={() => setConfirmFuture(true)}
+                className={btnDangerGhost + " mt-1"}
+              >
+                Удалить будущие
+              </button>
+            ) : null}
           </div>
         </div>
       )}
@@ -213,8 +229,20 @@ export function EventFormPage() {
         title="Удалить событие?"
         message={event ? `«${event.title}» будет удалено.` : "Событие будет удалено."}
         loading={busy}
-        onConfirm={() => void remove()}
+        onConfirm={() => void remove("this")}
         onCancel={() => setConfirmOpen(false)}
+      />
+      <ConfirmDialog
+        open={confirmFuture}
+        title="Удалить будущие дни?"
+        message={
+          event
+            ? `«${event.title}» и все более поздние дни этой серии будут удалены.`
+            : "Будущие дни серии будут удалены."
+        }
+        loading={busy}
+        onConfirm={() => void remove("future")}
+        onCancel={() => setConfirmFuture(false)}
       />
     </div>
   );

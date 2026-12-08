@@ -21,6 +21,7 @@ export type TileWhenMode = "day" | "list" | "archive";
 export type TileWhen = {
   datetime: string;
   facts: string[];
+  subtasks: string;
   headerLeft: string;
   headerRight: string;
   headerRightShort: string;
@@ -42,13 +43,11 @@ function urgencyLabel(
   value: string | Date,
   {
     allowOverdue,
-    skipToday,
     done,
     now = new Date(),
     overdueWord = "просрочено",
   }: {
     allowOverdue: boolean;
-    skipToday: boolean;
     done: boolean;
     now?: Date;
     overdueWord?: "просрочено" | "пропущено";
@@ -80,8 +79,7 @@ function urgencyLabel(
     if (allowOverdue && overdueWord === "пропущено") {
       return { full: "пропущено", short: "пропущено" };
     }
-    const text = skipToday ? "" : "сегодня";
-    return { full: text, short: text };
+    return { full: "сегодня", short: "сегодня" };
   }
   if (diff === 1) return { full: "завтра", short: "завтра" };
   return {
@@ -164,16 +162,16 @@ function todoWhenLine(
 ): {
   datetime: string;
   facts: string[];
+  subtasks: string;
 } {
   const facts: string[] = [];
-  const subs = subtaskFact(todo);
+  const subtasks = subtaskFact(todo);
   if (mode === "archive") {
     const datetime = todo.completed_at
       ? `закрыто ${withClock(todo.completed_at)}`
       : "без даты";
     if (todo.due_date) facts.push(`срок ${compactDay(todo.due_date)}`);
-    if (subs) facts.push(subs);
-    return { datetime, facts };
+    return { datetime, facts, subtasks };
   }
 
   const calendar = todo.event_date || todo.due_date;
@@ -194,8 +192,7 @@ function todoWhenLine(
     const due = compactDay(todo.due_date);
     if (onCalendar !== due) facts.push(`срок ${due}`);
   }
-  if (subs) facts.push(subs);
-  return { datetime, facts };
+  return { datetime, facts, subtasks };
 }
 
 function compactDayKey(iso?: string | null): string | null {
@@ -266,7 +263,6 @@ export function todoTileWhen(
   const urgency = whenKey
     ? urgencyLabel(whenKey, {
         allowOverdue,
-        skipToday: mode === "day",
         done: false,
       })
     : { full: "", short: "" };
@@ -289,7 +285,7 @@ function eventDateTime(entry: EventEntry): string {
   return dateLabel || when || "без даты";
 }
 
-export function eventTileWhen(entry: EventEntry, mode: TileWhenMode): TileWhen {
+export function eventTileWhen(entry: EventEntry): TileWhen {
   const { event } = entry;
   const created = createdLabel(event.created_at);
   const day =
@@ -298,15 +294,13 @@ export function eventTileWhen(entry: EventEntry, mode: TileWhenMode): TileWhen {
     entry.attended ||
     isEventOccurrenceAttended(event, entry.occurrenceStartKey);
   const missed = isEventOccurrenceMissed(event, entry.occurrenceStartKey);
-  const headerLeft =
-    entry.virtual && (!event.recurrence || event.recurrence === "never")
-      ? "повтор"
-      : getRecurrenceFact(event.recurrence);
+  const headerLeft = getRecurrenceFact(event.recurrence);
   if (attended) {
     const doneDay = compactDay(entry.occurrenceStartKey);
     return {
       datetime: eventDateTime(entry),
       facts: [],
+      subtasks: "",
       headerLeft,
       headerRight: `был ${doneDay}`,
       headerRightShort: doneDay,
@@ -317,7 +311,6 @@ export function eventTileWhen(entry: EventEntry, mode: TileWhenMode): TileWhen {
   const urgency = day
     ? urgencyLabel(day, {
         allowOverdue: missed,
-        skipToday: mode === "day" && !missed,
         done: false,
         overdueWord: missed ? "пропущено" : "просрочено",
       })
@@ -325,6 +318,7 @@ export function eventTileWhen(entry: EventEntry, mode: TileWhenMode): TileWhen {
   return {
     datetime: eventDateTime(entry),
     facts: [],
+    subtasks: "",
     headerLeft,
     headerRight: urgency.full,
     headerRightShort: urgency.short,

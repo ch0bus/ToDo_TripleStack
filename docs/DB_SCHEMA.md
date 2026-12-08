@@ -41,7 +41,9 @@ Django: `account.User` (`AbstractUser`).
 | priority | enum | critical, high, medium, low |
 | event_date | datetime | NULL; когда происходит событие |
 | due_date | datetime | NULL; дедлайн выполнения |
-| recurrence | enum | daily, weekly, monthly, never. Превью на календаре в окне created_at…event_date (или due_date) |
+| recurrence | enum | daily, weekly, monthly, never. При создании — шаг серии |
+| series_id | UUID | NULL; общий id экземпляров серии |
+| series_until | date | NULL; конец открытой серии (миграция) |
 | created_at | datetime | auto, момент создания карточки |
 | updated_at | datetime | auto |
 | completed_at | datetime | NULL; ставится при входе в done, сбрасывается при выходе |
@@ -61,12 +63,15 @@ M2M: **todos ↔ tags**, **events ↔ tags**, **day_notes ↔ tags** — оди�
 | start_at | datetime | начало, индекс |
 | end_at | datetime | NULL; не раньше start_at |
 | all_day | bool | default false |
-| recurrence | enum | daily, weekly, monthly, never. Повтор от start_at вперёд |
+| recurrence | enum | daily, weekly, monthly, never. При создании — шаг серии |
+| series_id | UUID | NULL; общий id экземпляров серии |
+| series_until | date | NULL |
+| attended | bool | «был» этого экземпляра, не статус Todo |
 | color | string 7 | `#RRGGBB`, полоска на месяце, по умолчанию `#e11d48` |
 | created_at | datetime | auto |
 | updated_at | datetime | auto |
 
-Индекс: `(user, start_at)`. Без статуса Todo: посещение хранится в `event_attendances`.
+Индекс: `(user, start_at)`, `(user, series_id)`. Посещение — `attended` на экземпляре.
 M2M: **events ↔ tags**.
 
 ## event_attendances

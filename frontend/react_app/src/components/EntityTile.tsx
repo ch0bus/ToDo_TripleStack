@@ -35,6 +35,7 @@ export function EntityTile({
   headerRightSubtle,
   datetime,
   datetimeFacts,
+  subtaskChip,
   description,
   created,
   createdTitle,
@@ -58,6 +59,11 @@ export function EntityTile({
   headerRightSubtle?: boolean;
   datetime: string;
   datetimeFacts?: string[];
+  subtaskChip?: {
+    label: string;
+    expanded?: boolean;
+    onClick: () => void;
+  };
   description: string;
   created?: string;
   createdTitle?: string;
@@ -66,27 +72,29 @@ export function EntityTile({
 }) {
   const visibleTags = tags ?? [];
   const facts = datetimeFacts ?? [];
-  const whenTitle = [datetime, ...facts].filter(Boolean).join(" ");
+  const whenTitle = [datetime, ...facts, subtaskChip?.label]
+    .filter(Boolean)
+    .join(" ");
 
   return (
     <li
       className={
-        "entity-tile group relative flex rounded-lg border bg-app-surface " +
+        "entity-tile group relative flex flex-col rounded-lg border bg-app-surface " +
         (overdue ? "todo-tile-overdue " : "") +
         (dimmed ? "opacity-70 " : "") +
         className
       }
     >
-      <div
-        className={"w-1 shrink-0 self-stretch rounded-l-lg " + (stripeClassName ?? "")}
-        style={stripeStyle}
-        aria-hidden
-      />
       <div className="entity-tile-inner">
         <div className="entity-tile-header">
-          <span className="min-w-0 truncate" title={headerLeft}>
-            {headerLeft || "\u00a0"}
-          </span>
+          <div className="flex min-w-0 items-center gap-1.5">
+            <div className="entity-tile-mark flex h-6 w-6 shrink-0 items-center justify-center">
+              {mark}
+            </div>
+            <span className="min-w-0 truncate" title={headerLeft}>
+              {headerLeft || "\u00a0"}
+            </span>
+          </div>
           <span
             className={
               "entity-tile-status shrink-0 " +
@@ -112,10 +120,12 @@ export function EntityTile({
         </div>
 
         <div className="entity-tile-body">
-          <div className="entity-tile-mark mt-0.5 flex h-6 w-6 shrink-0 items-center justify-center">
-            {mark}
-          </div>
-          <div className="min-w-0 flex-1">
+          <div
+            className={"entity-tile-stripe " + (stripeClassName ?? "")}
+            style={stripeStyle}
+            aria-hidden
+          />
+          <div className="entity-tile-body-main">
             <div className="flex items-start gap-2">
               <Link
                 to={titleTo}
@@ -148,6 +158,22 @@ export function EntityTile({
                   {fact}
                 </span>
               ))}
+              {subtaskChip ? (
+                <button
+                  type="button"
+                  className="entity-tile-fact entity-tile-fact-btn"
+                  aria-label={`Подзадачи ${subtaskChip.label}`}
+                  aria-haspopup="dialog"
+                  aria-expanded={subtaskChip.expanded ?? false}
+                  onClick={(e) => {
+                    e.preventDefault();
+                    e.stopPropagation();
+                    subtaskChip.onClick();
+                  }}
+                >
+                  {subtaskChip.label}
+                </button>
+              ) : null}
             </div>
             <p
               className="mt-1.5 min-w-0 truncate text-[13px] leading-5 text-app-subtle"

@@ -119,6 +119,17 @@ class Todo(models.Model):
         choices=Recurrence.choices,
         default=Recurrence.NEVER,
     )
+    series_id = models.UUIDField(
+        "Серия повтора",
+        null=True,
+        blank=True,
+        db_index=True,
+    )
+    series_until = models.DateField(
+        "Конец серии",
+        null=True,
+        blank=True,
+    )
     created_at = models.DateTimeField(auto_now_add=True, db_index=True)
     updated_at = models.DateTimeField(auto_now=True)
     completed_at = models.DateTimeField(
@@ -132,6 +143,10 @@ class Todo(models.Model):
         indexes = [
             models.Index(fields=["user", "status"]),  # Комбинированный индекс
             models.Index(fields=["user", "-created_at"]),  # Для сортировки
+            models.Index(
+                fields=["user", "series_id"],
+                name="todo_user_series_idx",
+            ),
         ]
 
     def __str__(self):
@@ -376,7 +391,7 @@ class ShiftDayOverride(models.Model):
 class Event(models.Model):
     """Именованный факт во времени. Не задача: без статуса Todo.
 
-    Посещение и пропуск — по вхождению (EventAttendance), не поле Event.
+    Посещение — поле attended этого экземпляра, не статус Todo.
     """
 
     user = models.ForeignKey(
@@ -396,6 +411,18 @@ class Event(models.Model):
         choices=Recurrence.choices,
         default=Recurrence.NEVER,
     )
+    series_id = models.UUIDField(
+        "Серия повтора",
+        null=True,
+        blank=True,
+        db_index=True,
+    )
+    series_until = models.DateField(
+        "Конец серии",
+        null=True,
+        blank=True,
+    )
+    attended = models.BooleanField("Был", default=False)
     color = models.CharField("Цвет", max_length=7, default=DEFAULT_EVENT_COLOR)
     tags = models.ManyToManyField(
         Tag,
@@ -410,6 +437,10 @@ class Event(models.Model):
         ordering = ["start_at", "id"]
         indexes = [
             models.Index(fields=["user", "start_at"]),
+            models.Index(
+                fields=["user", "series_id"],
+                name="event_user_series_idx",
+            ),
         ]
 
     def __str__(self):

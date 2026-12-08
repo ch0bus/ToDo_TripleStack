@@ -2,7 +2,6 @@ import { useCallback, useEffect, useMemo, useRef, useState, type ReactNode } fro
 import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { ArchiveCountLink } from "@/components/ArchiveCountLink";
-import { CalendarOccurrenceRow } from "@/components/CalendarOccurrenceRow";
 import { CreateAddMenu } from "@/components/CreateAddMenu";
 import { DashboardSidebar } from "@/components/DashboardSidebar";
 import { DayNoteEditor } from "@/components/DayNoteEditor";
@@ -27,6 +26,7 @@ import {
   formatInboxDayTitle,
   groupTodosForMonth,
   parseDateKey,
+  seriesKey,
   startOfWeek,
   toDateKey,
   type CalendarEntry,
@@ -53,6 +53,7 @@ import type { TileWhenMode } from "@/lib/tileWhen";
 import {
   groupInboxTodos,
   hasActiveFilters,
+  uniqueOpenTodosBySeries,
   inboxBusyDayKeys,
   parseInboxScope,
   todoCompletedInRange,
@@ -119,14 +120,7 @@ function InboxSection({
       {lead}
       {dayEntries && dayEntries.length > 0 ? (
         <ul className="space-y-3">
-          {dayEntries.map((entry) =>
-            entry.virtual ? (
-              <CalendarOccurrenceRow
-                key={`${entry.todo.id}-${entry.dateKey}`}
-                todo={entry.todo}
-                dateKey={entry.dateKey}
-              />
-            ) : (
+          {dayEntries.map((entry) => (
               <TodoItem
                 key={entry.todo.id}
                 todo={entry.todo}
@@ -135,8 +129,7 @@ function InboxSection({
                 whenMode={whenMode}
                 occurrenceKey={entry.dateKey}
               />
-            ),
-          )}
+          ))}
         </ul>
       ) : todos.length > 0 ? (
         reveal ? (
@@ -346,7 +339,7 @@ export function HomePage() {
       status && status !== "done"
         ? open.filter((todo) => todo.status === status)
         : open;
-    return sortTodos(rows, restSort);
+    return sortTodos(uniqueOpenTodosBySeries(rows), restSort);
   }, [restPool, restSort, status]);
   const doneInScope = useMemo(() => {
     const pool = inboxScope === "all" ? todos : todos.filter((todo) =>
@@ -358,6 +351,14 @@ export function HomePage() {
     () => todos.filter((todo) => todoInDateRange(todo, weekFrom, weekTo)).length,
     [todos, weekFrom, weekTo],
   );
+  const weekEventCount = useMemo(() => {
+    const byDay = groupEventsForRange(events, weekFrom, weekTo);
+    const ids = new Set<number>();
+    for (const list of byDay.values()) {
+      for (const entry of list) ids.add(entry.event.id);
+    }
+    return ids.size;
+  }, [events, weekFrom, weekTo]);
   const dayEvents = useMemo(() => {
     const byDay = groupEventsForRange(events, selectedKey, selectedKey);
     return sortDayEventEntries(
@@ -370,7 +371,7 @@ export function HomePage() {
   const eventColor = searchParams.get("ecolor");
   const inboxEventsPool = useMemo(() => {
     const skipIds = new Set(
-      [...dayEvents, ...missedEvents].map((entry) => entry.event.id),
+      [...dayEvents, ...missedEvents].map((entry) => seriesKey(entry.event)),
     );
     const source =
       inboxScope === "all"
@@ -381,7 +382,7 @@ export function HomePage() {
             weekTo,
             todayKey >= weekFrom && todayKey <= weekTo ? todayKey : weekFrom,
           );
-    return source.filter((entry) => !skipIds.has(entry.event.id));
+    return source.filter((entry) => !skipIds.has(seriesKey(entry.event)));
   }, [
     events,
     todayKey,
@@ -558,10 +559,13 @@ export function HomePage() {
           </div>
 
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <p className="text-sm text-app-muted">
-              {inboxScope === "week"
-                ? `За неделю ${weekTodoCount} · всего ${todos.length}`
-                : `Задач ${todos.length}`}
+            <p
+              className="text-sm text-app-muted"
+              title={`Задачи за неделю ${weekTodoCount}, всего ${todos.length}. События за неделю ${weekEventCount}, всего ${events.length}.`}
+            >
+              Задачи {weekTodoCount}/{todos.length}
+              <span className="text-app-subtle"> · </span>
+              События {weekEventCount}/{events.length}
             </p>
             <InboxScopeSwitch scope={inboxScope} onChange={setInboxScope} />
           </div>

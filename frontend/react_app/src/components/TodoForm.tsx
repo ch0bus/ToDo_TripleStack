@@ -248,7 +248,7 @@ export function TodoForm({
           />
           {recurrence !== "never" && (
             <p className="text-[10px] leading-snug text-app-subtle">
-              Повтор от создания до даты события, а если её нет — до срока.
+              Создаст обычные задачи на каждый день повтора, на 90 дней вперёд.
             </p>
           )}
         </PropertyField>

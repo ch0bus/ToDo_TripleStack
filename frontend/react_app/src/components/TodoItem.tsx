@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from "react";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EntityTile, MoreIcon } from "@/components/EntityTile";
+import { SubtaskDialog } from "@/components/SubtaskDialog";
 import { StatusCycleButton, nextStatus } from "@/components/TodoMarks";
 import { useToast } from "@/contexts/ToastContext";
 import type { TodoRow } from "@/components/TodoList";
@@ -31,10 +32,12 @@ export function TodoItem({
   const [busy, setBusy] = useState(false);
   const [menuOpen, setMenuOpen] = useState(false);
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [subtasksOpen, setSubtasksOpen] = useState(false);
 
   const {
     datetime,
     facts,
+    subtasks,
     headerLeft,
     headerRight,
     headerRightShort,
@@ -181,6 +184,15 @@ export function TodoItem({
         headerRightSubtle={isDone && whenMode !== "archive"}
         datetime={datetime}
         datetimeFacts={facts}
+        subtaskChip={
+          subtasks
+            ? {
+                label: subtasks,
+                expanded: subtasksOpen,
+                onClick: () => setSubtasksOpen(true),
+              }
+            : undefined
+        }
         description={preview.text}
         created={created}
         createdTitle={createdTitle}
@@ -250,6 +262,19 @@ export function TodoItem({
             )}
           </div>
         }
+      />
+      <SubtaskDialog
+        open={subtasksOpen}
+        todoId={todo.id}
+        todoTitle={todo.title}
+        onClose={() => setSubtasksOpen(false)}
+        onSummaryChange={(summary) => {
+          const prev = todo.subtasks_summary;
+          if (prev?.done === summary.done && prev?.total === summary.total) {
+            return;
+          }
+          onUpdated({ ...todo, subtasks_summary: summary });
+        }}
       />
       <ConfirmDialog
         open={confirmOpen}

@@ -9,5 +9,7 @@ class Command(BaseCommand):
     def handle(self, *args, **options):
         result = run_tick()
         self.stdout.write(
-            f"due={result['due']} events={result['events']} digest={result['digest']}"
+            f"due={result['due']} events={result['events']} digest={result['digest']} "
+            f"series_todos={result['series']['todos']} series_events={result['series']['events']}"
+        )
         )

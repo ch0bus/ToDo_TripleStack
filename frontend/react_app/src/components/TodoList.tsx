@@ -15,6 +15,7 @@ export interface TodoRow {
   tags?: { id: number; tag_name: string }[];
   subtasks_summary?: { done: number; total: number };
   recurrence?: string;
+  series_id?: string | null;
   created_at?: string;
   completed_at?: string | null;
 }

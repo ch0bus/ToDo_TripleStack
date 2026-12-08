@@ -1,5 +1,5 @@
-import { dueDateKey, parseDateKey, toDateKey } from "@/lib/calendar";
-import { isRecurring, nextDueDate, type RecurrenceValue } from "@/lib/recurrence";
+import { dueDateKey, parseDateKey, seriesKey, toDateKey } from "@/lib/calendar";
+import { type RecurrenceValue } from "@/lib/recurrence";
 import type { TagRef } from "@/lib/tags";
 
 export const DEFAULT_EVENT_COLOR = "#e11d48";
@@ -21,8 +21,10 @@ export interface CalendarEvent {
   end_at: string | null;
   all_day: boolean;
   recurrence: RecurrenceValue | string;
+  series_id?: string | null;
   color: string;
   tags?: TagRef[];
+  attended?: boolean;
   attended_dates?: string[];
   created_at: string;
   updated_at: string;
@@ -68,12 +70,10 @@ function paintOccurrence(
   map: Map<string, EventEntry[]>,
   event: CalendarEvent,
   occurrenceStart: Date,
-  originKey: string,
   rangeFrom: string,
   rangeTo: string,
 ) {
   const occurrenceStartKey = toDateKey(occurrenceStart);
-  const virtual = occurrenceStartKey !== originKey;
   const days = spanDays(event);
   for (let i = 0; i <= days; i += 1) {
     const key = toDateKey(addDays(occurrenceStart, i));
@@ -82,7 +82,7 @@ function paintOccurrence(
       event,
       dateKey: key,
       occurrenceStartKey,
-      virtual,
+      virtual: false,
       attended: isEventOccurrenceAttended(event, occurrenceStartKey),
     });
   }
@@ -90,9 +90,12 @@ function paintOccurrence(
 
 export function isEventOccurrenceAttended(
   event: CalendarEvent,
-  occurrenceStartKey: string,
+  occurrenceStartKey?: string,
 ): boolean {
-  return (event.attended_dates ?? []).includes(occurrenceStartKey);
+  if (typeof event.attended === "boolean") return event.attended;
+  const key = occurrenceStartKey ?? dueDateKey(event.start_at);
+  if (!key) return false;
+  return (event.attended_dates ?? []).includes(key);
 }
 
 export function searchEventEntry(event: CalendarEvent): EventEntry {
@@ -162,85 +165,48 @@ export function isEventOccurrenceMissed(
   return occurrenceEndAt(event, start) <= now;
 }
 
-/** Последнее закончившееся вхождение без отметки — одно на серию. */
+/** Самое раннее закончившееся вхождение без отметки — одно на серию. */
 export function lastMissedEventEntries(
   events: CalendarEvent[],
   now = new Date(),
 ): EventEntry[] {
-  const list: EventEntry[] = [];
+  const candidates: EventEntry[] = [];
   for (const event of events) {
-    const start = new Date(event.start_at);
-    if (Number.isNaN(start.getTime())) continue;
-    const originKey = dueDateKey(event.start_at);
-    if (!originKey) continue;
-    const attended = new Set(event.attended_dates ?? []);
-    let cursor = start;
-    let last: Date | null = null;
-    let guard = 0;
-    while (guard < 2400) {
-      if (occurrenceEndAt(event, cursor) > now) break;
-      const key = toDateKey(cursor);
-      if (!attended.has(key)) last = cursor;
-      if (!isRecurring(event.recurrence)) break;
-      cursor = nextDueDate(cursor, event.recurrence);
-      guard += 1;
-    }
-    if (!last) continue;
-    const occurrenceStartKey = toDateKey(last);
-    list.push({
+    const key = dueDateKey(event.start_at);
+    if (!key) continue;
+    if (isEventOccurrenceAttended(event, key)) continue;
+    if (!isEventOccurrenceMissed(event, key, now)) continue;
+    candidates.push({
       event,
-      dateKey: occurrenceStartKey,
-      occurrenceStartKey,
-      virtual: occurrenceStartKey !== originKey,
+      dateKey: key,
+      occurrenceStartKey: key,
+      virtual: false,
       attended: false,
     });
   }
-  return list.sort(
+  candidates.sort(
     (a, b) =>
       a.occurrenceStartKey.localeCompare(b.occurrenceStartKey) ||
       a.event.id - b.event.id,
   );
+  const seen = new Set<string>();
+  const list: EventEntry[] = [];
+  for (const entry of candidates) {
+    const id = seriesKey(entry.event);
+    if (seen.has(id)) continue;
+    seen.add(id);
+    list.push(entry);
+  }
+  return list;
 }
 
-/** Одна строка на событие: ближайшее неотмеченное вхождение от fromKey. */
+/** Одна строка на серию: ближайшее неотмеченное вхождение от fromKey. */
 export function inboxEventEntries(
   events: CalendarEvent[],
   fromKey: string,
 ): EventEntry[] {
-  const list: EventEntry[] = [];
-  for (const event of events) {
-    const start = new Date(event.start_at);
-    if (Number.isNaN(start.getTime())) continue;
-    const originKey = dueDateKey(event.start_at);
-    if (!originKey) continue;
-    let cursor = start;
-    let guard = 0;
-    if (isRecurring(event.recurrence)) {
-      while (guard < 2400 && toDateKey(cursor) < fromKey) {
-        cursor = nextDueDate(cursor, event.recurrence);
-        guard += 1;
-      }
-      while (
-        guard < 2400 &&
-        isEventOccurrenceAttended(event, toDateKey(cursor))
-      ) {
-        cursor = nextDueDate(cursor, event.recurrence);
-        guard += 1;
-      }
-    } else if (isEventOccurrenceAttended(event, originKey)) {
-      continue;
-    }
-    const occurrenceStartKey = toDateKey(cursor);
-    if (isEventOccurrenceAttended(event, occurrenceStartKey)) continue;
-    list.push({
-      event,
-      dateKey: occurrenceStartKey,
-      occurrenceStartKey,
-      virtual: occurrenceStartKey !== originKey,
-      attended: false,
-    });
-  }
-  return list;
+  const byDay = groupEventsForRange(events, fromKey, "9999-12-31");
+  return uniqueOpenEventsInRange(byDay, fromKey, "9999-12-31", fromKey);
 }
 
 /** Ближайшее неотмеченное вхождение от fromKey; отмеченная серия не пропадает целиком. */
@@ -248,43 +214,10 @@ export function inboxOpenEventEntries(
   events: CalendarEvent[],
   fromKey: string,
 ): EventEntry[] {
-  const list: EventEntry[] = [];
-  for (const event of events) {
-    const start = new Date(event.start_at);
-    if (Number.isNaN(start.getTime())) continue;
-    const originKey = dueDateKey(event.start_at);
-    if (!originKey) continue;
-    let cursor = start;
-    let guard = 0;
-    if (isRecurring(event.recurrence)) {
-      while (guard < 2400 && toDateKey(cursor) < fromKey) {
-        cursor = nextDueDate(cursor, event.recurrence);
-        guard += 1;
-      }
-      while (
-        guard < 2400 &&
-        isEventOccurrenceAttended(event, toDateKey(cursor))
-      ) {
-        cursor = nextDueDate(cursor, event.recurrence);
-        guard += 1;
-      }
-    } else if (isEventOccurrenceAttended(event, originKey)) {
-      continue;
-    }
-    const occurrenceStartKey = toDateKey(cursor);
-    if (isEventOccurrenceAttended(event, occurrenceStartKey)) continue;
-    list.push({
-      event,
-      dateKey: occurrenceStartKey,
-      occurrenceStartKey,
-      virtual: occurrenceStartKey !== originKey,
-      attended: false,
-    });
-  }
-  return list;
+  return inboxEventEntries(events, fromKey);
 }
 
-/** События и повторы на каждый день видимого окна. */
+/** События на каждый день видимого окна. Повтор — отдельные строки. */
 export function groupEventsForRange(
   events: CalendarEvent[],
   rangeFrom: string,
@@ -295,26 +228,7 @@ export function groupEventsForRange(
   for (const event of events) {
     const start = new Date(event.start_at);
     if (Number.isNaN(start.getTime())) continue;
-    const originKey = dueDateKey(event.start_at);
-    if (!originKey) continue;
-
-    paintOccurrence(map, event, start, originKey, rangeFrom, rangeTo);
-
-    if (!isRecurring(event.recurrence)) continue;
-
-    let cursor = nextDueDate(start, event.recurrence);
-    let guard = 0;
-    const span = spanDays(event);
-    while (guard < 2000 && toDateKey(addDays(cursor, span)) < rangeFrom) {
-      cursor = nextDueDate(cursor, event.recurrence);
-      guard += 1;
-    }
-    while (guard < 2400) {
-      if (toDateKey(cursor) > rangeTo) break;
-      paintOccurrence(map, event, cursor, originKey, rangeFrom, rangeTo);
-      cursor = nextDueDate(cursor, event.recurrence);
-      guard += 1;
-    }
+    paintOccurrence(map, event, start, rangeFrom, rangeTo);
   }
 
   return map;
@@ -332,20 +246,21 @@ export function uniqueEventEntries(entries: EventEntry[]): EventEntry[] {
   return list.sort((a, b) => a.event.start_at.localeCompare(b.event.start_at));
 }
 
-/** Уникальные события диапазона: одна строка на событие, первое вхождение. */
+/** Уникальные события диапазона: одна строка на серию, первое вхождение. */
 export function uniqueEventsInRange(
   byDay: Map<string, EventEntry[]>,
   rangeFrom: string,
   rangeTo: string,
 ): EventEntry[] {
-  const seen = new Set<number>();
+  const seen = new Set<string>();
   const list: EventEntry[] = [];
   const keys = [...byDay.keys()].sort();
   for (const key of keys) {
     if (key < rangeFrom || key > rangeTo) continue;
     for (const entry of uniqueEventEntries(byDay.get(key) ?? [])) {
-      if (seen.has(entry.event.id)) continue;
-      seen.add(entry.event.id);
+      const id = seriesKey(entry.event);
+      if (seen.has(id)) continue;
+      seen.add(id);
       list.push(entry);
     }
   }
@@ -359,30 +274,32 @@ export function uniqueOpenEventsInRange(
   rangeTo: string,
   preferFrom = rangeFrom,
 ): EventEntry[] {
-  const seen = new Set<number>();
+  const seen = new Set<string>();
   const list: EventEntry[] = [];
   const keys = [...byDay.keys()].sort();
   const minKey = preferFrom > rangeFrom ? preferFrom : rangeFrom;
   for (const key of keys) {
     if (key < minKey || key > rangeTo) continue;
     for (const entry of uniqueEventEntries(byDay.get(key) ?? [])) {
-      if (entry.attended || seen.has(entry.event.id)) continue;
-      seen.add(entry.event.id);
+      const id = seriesKey(entry.event);
+      if (entry.attended || seen.has(id)) continue;
+      seen.add(id);
       list.push(entry);
     }
   }
   for (const key of keys) {
     if (key < rangeFrom || key > rangeTo) continue;
     for (const entry of uniqueEventEntries(byDay.get(key) ?? [])) {
-      if (entry.attended || seen.has(entry.event.id)) continue;
-      seen.add(entry.event.id);
+      const id = seriesKey(entry.event);
+      if (entry.attended || seen.has(id)) continue;
+      seen.add(id);
       list.push(entry);
     }
   }
   return list;
 }
 
-/** Отмеченные вхождения; без дат — все. Новые сверху. */
+/** Отмеченные экземпляры; без дат — все. Новые сверху. */
 export function attendedEventEntries(
   events: CalendarEvent[],
   rangeFrom?: string | null,
@@ -390,19 +307,18 @@ export function attendedEventEntries(
 ): EventEntry[] {
   const list: EventEntry[] = [];
   for (const event of events) {
-    const originKey = dueDateKey(event.start_at);
-    if (!originKey) continue;
-    for (const date of event.attended_dates ?? []) {
-      if (rangeFrom && date < rangeFrom) continue;
-      if (rangeTo && date > rangeTo) continue;
-      list.push({
-        event,
-        dateKey: date,
-        occurrenceStartKey: date,
-        virtual: date !== originKey,
-        attended: true,
-      });
-    }
+    const key = dueDateKey(event.start_at);
+    if (!key) continue;
+    if (!isEventOccurrenceAttended(event, key)) continue;
+    if (rangeFrom && key < rangeFrom) continue;
+    if (rangeTo && key > rangeTo) continue;
+    list.push({
+      event,
+      dateKey: key,
+      occurrenceStartKey: key,
+      virtual: false,
+      attended: true,
+    });
   }
   return list.sort(
     (a, b) =>
@@ -411,7 +327,7 @@ export function attendedEventEntries(
   );
 }
 
-/** Законченные вхождения без отметки в окне (пустое окно — до сегодня). */
+/** Законченные экземпляры без отметки в окне (пустое окно — до сегодня). */
 export function missedEventEntriesInRange(
   events: CalendarEvent[],
   rangeFrom: string | null,
@@ -421,36 +337,21 @@ export function missedEventEntriesInRange(
   const list: EventEntry[] = [];
   const toKey = rangeTo ?? toDateKey(now);
   for (const event of events) {
-    const start = new Date(event.start_at);
-    if (Number.isNaN(start.getTime())) continue;
-    const originKey = dueDateKey(event.start_at);
-    if (!originKey) continue;
-    let cursor = start;
-    let guard = 0;
-    while (guard < 2400) {
-      const key = toDateKey(cursor);
-      if (rangeFrom && key < rangeFrom) {
-        if (!isRecurring(event.recurrence)) break;
-        cursor = nextDueDate(cursor, event.recurrence);
-        guard += 1;
-        continue;
-      }
-      if (key > toKey) break;
-      if (
-        !isEventOccurrenceAttended(event, key) &&
-        isEventOccurrenceMissed(event, key, now)
-      ) {
-        list.push({
-          event,
-          dateKey: key,
-          occurrenceStartKey: key,
-          virtual: key !== originKey,
-          attended: false,
-        });
-      }
-      if (!isRecurring(event.recurrence)) break;
-      cursor = nextDueDate(cursor, event.recurrence);
-      guard += 1;
+    const key = dueDateKey(event.start_at);
+    if (!key) continue;
+    if (rangeFrom && key < rangeFrom) continue;
+    if (key > toKey) continue;
+    if (
+      !isEventOccurrenceAttended(event, key) &&
+      isEventOccurrenceMissed(event, key, now)
+    ) {
+      list.push({
+        event,
+        dateKey: key,
+        occurrenceStartKey: key,
+        virtual: false,
+        attended: false,
+      });
     }
   }
   return list;

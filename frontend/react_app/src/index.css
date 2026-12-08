@@ -278,26 +278,37 @@ html[data-theme="dark"] .bg-app-modal {
   align-items: center;
   justify-content: space-between;
   gap: 0.75rem;
-  min-height: 1.75rem;
-  padding: 0.375rem 0.875rem;
+  min-height: 2rem;
+  padding: 0.25rem 0.875rem;
   font-size: 0.75rem;
   line-height: 1.25rem;
   color: var(--app-text-subtle);
 }
 .entity-tile-header {
   border-bottom: 1px solid var(--app-border);
+  border-top-left-radius: 0.5rem;
   border-top-right-radius: 0.5rem;
   background: color-mix(in srgb, var(--app-surface-muted) 70%, transparent);
 }
 .entity-tile-footer {
   margin-top: auto;
   border-top: 1px solid var(--app-border);
+  border-bottom-left-radius: 0.5rem;
   border-bottom-right-radius: 0.5rem;
   background: color-mix(in srgb, var(--app-surface-muted) 45%, transparent);
 }
 .entity-tile-body {
   display: flex;
-  gap: 0.75rem;
+  align-items: stretch;
+}
+.entity-tile-stripe {
+  width: 0.25rem;
+  flex-shrink: 0;
+  align-self: stretch;
+}
+.entity-tile-body-main {
+  min-width: 0;
+  flex: 1;
   padding: 0.75rem 0.875rem;
 }
 .entity-tile-fact {
@@ -312,6 +323,20 @@ html[data-theme="dark"] .bg-app-modal {
   color: var(--app-text-subtle);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+button.entity-tile-fact-btn {
+  cursor: pointer;
+  background: transparent;
+  font: inherit;
+}
+button.entity-tile-fact-btn:hover,
+button.entity-tile-fact-btn:focus-visible {
+  color: var(--app-text);
+  border-color: var(--app-border-strong);
+}
+button.entity-tile-fact-btn:focus-visible {
+  outline: 2px solid var(--app-accent);
+  outline-offset: 1px;
 }
 .entity-tile-status-short {
   display: none;
@@ -331,7 +356,7 @@ html[data-theme="dark"] .bg-app-modal {
   .entity-tile-footer {
     padding-inline: 0.75rem;
   }
-  .entity-tile-body {
+  .entity-tile-body-main {
     padding: 0.75rem;
   }
   .entity-tile-status {

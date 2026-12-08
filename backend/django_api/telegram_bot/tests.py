@@ -7,7 +7,7 @@ from rest_framework.test import APITestCase
 
 from telegram_bot.models import TelegramBot, TelegramDelivery
 from telegram_bot.services import format_today, handle_update, hash_bot_token, run_tick
-from todos.models import DayNote, Event, EventAttendance, Status, Todo
+from todos.models import DayNote, Event, Status, Todo
 
 User = get_user_model()
 
@@ -486,11 +486,8 @@ class TelegramMenuTests(APITestCase):
         )
         day = start.date()
         handle_update(self.alice_bot, self._callback(f"e:{event.id}:{day.isoformat()}"))
-        self.assertTrue(
-            EventAttendance.objects.filter(
-                event=event, occurrence_date=day
-            ).exists()
-        )
+        event.refresh_from_db()
+        self.assertTrue(event.attended)
         self.assertFalse(Event.objects.filter(user=self.bob).exists())
         answer.assert_called()
         self.assertEqual(answer.call_args.args[2], "Отмечено")

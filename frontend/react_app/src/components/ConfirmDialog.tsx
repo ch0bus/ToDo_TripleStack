@@ -30,18 +30,20 @@ export function ConfirmDialog({
     if (!open) return;
     function onKeyDown(e: KeyboardEvent) {
       if (e.key === "Escape" && !loading) {
+        e.preventDefault();
+        e.stopImmediatePropagation();
         onCancel();
       }
     }
-    window.addEventListener("keydown", onKeyDown);
-    return () => window.removeEventListener("keydown", onKeyDown);
+    window.addEventListener("keydown", onKeyDown, true);
+    return () => window.removeEventListener("keydown", onKeyDown, true);
   }, [open, loading, onCancel]);
 
   if (!open) return null;
 
   return (
     <div
-      className="overlay-app fixed inset-0 z-50 flex items-center justify-center p-4"
+      className="overlay-app fixed inset-0 z-[60] flex items-center justify-center p-4"
       role="presentation"
       onMouseDown={(e) => {
         if (e.target === e.currentTarget && !loading) onCancel();

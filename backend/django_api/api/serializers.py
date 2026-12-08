@@ -23,6 +23,15 @@ from todos.models import (
     Tag,
     Subtask,
     Status,
+    Recurrence,
+)
+from todos.series import (
+    SERIES_FUTURE,
+    apply_event_to_future,
+    apply_todo_to_future,
+    expand_new_event,
+    expand_new_todo,
+    is_recurring,
 )
 from todos.shift_utils import ensure_shift_layers, layer_for_user
 
@@ -143,6 +152,12 @@ class TodoSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
     user_id = serializers.IntegerField(source="user.id", read_only=True)
     tags = TagSerializer(many=True, read_only=True)
     subtasks_summary = serializers.SerializerMethodField()
+    series_scope = serializers.ChoiceField(
+        choices=("this", "future"),
+        required=False,
+        write_only=True,
+        help_text="this — только эта строка; future — эта и будущие в серии",
+    )
     tag_ids = serializers.PrimaryKeyRelatedField(
         many=True,
         queryset=Tag.objects.none(),
@@ -166,6 +181,8 @@ class TodoSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
             "due_date",
             "event_date",
             "recurrence",
+            "series_id",
+            "series_scope",
             "created_at",
             "updated_at",
             "completed_at",
@@ -173,6 +190,7 @@ class TodoSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
         read_only_fields = (
             "id",
             "user_id",
+            "series_id",
             "created_at",
             "updated_at",
             "completed_at",
@@ -199,7 +217,10 @@ class TodoSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
                 "help_text": "Когда происходит само событие (календарь и повтор)",
             },
             "recurrence": {
-                "help_text": "Шаг повтора от создания до даты события (или срока, если события нет)",
+                "help_text": "При создании — шаг серии; экземпляры пишутся как обычные задачи на 90 дней вперёд",
+            },
+            "series_id": {
+                "help_text": "Общий id серии повтора; пусто — разовая задача",
             },
             "created_at": {"help_text": "Дата и время создания"},
             "updated_at": {"help_text": "Дата и время последнего обновления"},
@@ -219,17 +240,42 @@ class TodoSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
             "done": subtasks.filter(completed=True).count(),
         }
 
+    def validate(self, attrs):
+        recurrence = attrs.get(
+            "recurrence",
+            getattr(self.instance, "recurrence", Recurrence.NEVER),
+        )
+        event_date = attrs.get(
+            "event_date", getattr(self.instance, "event_date", None)
+        )
+        due_date = attrs.get("due_date", getattr(self.instance, "due_date", None))
+        if "event_date" in attrs and attrs["event_date"] is None:
+            event_date = None
+        if "due_date" in attrs and attrs["due_date"] is None:
+            due_date = None
+        if is_recurring(recurrence) and not self.instance and not event_date and not due_date:
+            raise serializers.ValidationError(
+                {"recurrence": "Для повтора укажите дату события или срок."}
+            )
+        return attrs
+
     def create(self, validated_data):
         """Автоматически присваивает текущего пользователя при создании задачи."""
 
         request = self.context["request"]
+        validated_data.pop("series_scope", None)
         validated_data["user"] = request.user
         self._apply_completed_at(validated_data, previous_status=None)
-        return super().create(validated_data)
+        instance = super().create(validated_data)
+        return expand_new_todo(instance)
 
     def update(self, instance, validated_data):
+        scope = validated_data.pop("series_scope", None) or "this"
         self._apply_completed_at(validated_data, previous_status=instance.status)
-        return super().update(instance, validated_data)
+        instance = super().update(instance, validated_data)
+        if scope == SERIES_FUTURE:
+            apply_todo_to_future(instance)
+        return instance
 
     def _apply_completed_at(self, validated_data, previous_status):
         new_status = validated_data.get("status", previous_status or Status.TODO)
@@ -578,12 +624,18 @@ class ShiftBonusSerializer(serializers.Serializer):
 
 
 class EventAttendanceWriteSerializer(serializers.Serializer):
-    occurrence_date = serializers.DateField()
+    occurrence_date = serializers.DateField(required=False)
     attended = serializers.BooleanField()
 
 
 class EventSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
     attended_dates = serializers.SerializerMethodField()
+    series_scope = serializers.ChoiceField(
+        choices=("this", "future"),
+        required=False,
+        write_only=True,
+        help_text="this — только это событие; future — это и будущие в серии",
+    )
     tags = TagSerializer(many=True, read_only=True)
     tag_ids = serializers.PrimaryKeyRelatedField(
         many=True,
@@ -604,14 +656,23 @@ class EventSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
             "end_at",
             "all_day",
             "recurrence",
+            "series_id",
+            "series_scope",
             "color",
             "tags",
             "tag_ids",
+            "attended",
             "attended_dates",
             "created_at",
             "updated_at",
         )
-        read_only_fields = ("id", "attended_dates", "created_at", "updated_at")
+        read_only_fields = (
+            "id",
+            "series_id",
+            "attended_dates",
+            "created_at",
+            "updated_at",
+        )
         extra_kwargs = {
             "title": {"help_text": "Название события"},
             "description": {"help_text": "Описание — по желанию", "required": False},
@@ -623,7 +684,11 @@ class EventSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
             },
             "all_day": {"help_text": "Весь день, без времени", "required": False},
             "recurrence": {
-                "help_text": "Повтор от даты начала вперёд",
+                "help_text": "При создании — шаг серии; экземпляры пишутся как обычные события на 90 дней вперёд",
+                "required": False,
+            },
+            "attended": {
+                "help_text": "Отметка «был» для этого экземпляра. Не статус задачи.",
                 "required": False,
             },
             "color": {
@@ -633,12 +698,9 @@ class EventSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
         }
 
     def get_attended_dates(self, obj):
-        attendances = getattr(obj, "attendances", None)
-        if attendances is None:
-            return []
-        return sorted(
-            row.occurrence_date.isoformat() for row in attendances.all()
-        )
+        if getattr(obj, "attended", False) and obj.start_at:
+            return [obj.start_at.date().isoformat()]
+        return []
 
     def validate_title(self, value):
         title = (value or "").strip()
@@ -664,8 +726,17 @@ class EventSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
         return attrs
 
     def create(self, validated_data):
+        validated_data.pop("series_scope", None)
         validated_data["user"] = self.context["request"].user
-        return super().create(validated_data)
+        instance = super().create(validated_data)
+        return expand_new_event(instance)
+
+    def update(self, instance, validated_data):
+        scope = validated_data.pop("series_scope", None) or "this"
+        instance = super().update(instance, validated_data)
+        if scope == SERIES_FUTURE:
+            apply_event_to_future(instance)
+        return instance
 
 
 class DayNoteSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):

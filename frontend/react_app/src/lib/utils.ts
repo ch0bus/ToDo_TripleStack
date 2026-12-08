@@ -157,7 +157,7 @@ export function formatEventCountdown(
   return `через ${diff} ${pluralRu(diff, "день", "дня", "дней")}`;
 }
 
-/** Цвет вертикальной полоски на карточке задачи. */
+/** Цвет левой полоски тела карточки задачи. */
 export function getPriorityStripeClass(priority: string): string {
   switch (priority) {
     case "critical":

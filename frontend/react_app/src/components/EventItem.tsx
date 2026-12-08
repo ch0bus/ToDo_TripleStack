@@ -26,9 +26,8 @@ export function EventItem({
   entry,
   onUpdated,
   onDeleted,
-  showDate = false,
 }: EventItemProps) {
-  const { event, virtual } = entry;
+  const { event } = entry;
   const location = useLocation();
   const { pushToast } = useToast();
   const menuId = useId();
@@ -46,7 +45,7 @@ export function EventItem({
     created,
     createdTitle,
     overdue,
-  } = eventTileWhen(entry, showDate ? "list" : "day");
+  } = eventTileWhen(entry);
   const preview = previewDescription(event.description);
 
   useEffect(() => {
@@ -111,7 +110,6 @@ export function EventItem({
         className={"border-app" + (busy ? " opacity-80" : "") + (menuOpen ? " z-20" : "")}
         stripeStyle={{ backgroundColor: event.color }}
         overdue={overdue}
-        dimmed={virtual && !attended}
         mark={
           <button
             type="button"

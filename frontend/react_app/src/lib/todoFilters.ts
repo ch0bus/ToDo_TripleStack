@@ -1,6 +1,7 @@
 import type { TodoRow } from "@/components/TodoList";
 import {
   dueDateKey,
+  seriesKey,
   todoOccurrenceKeys,
   todoOccursInRange,
   todoOccursOnKey,
@@ -86,7 +87,30 @@ export function groupInboxTodos(
     rest.push(todo);
   }
 
-  return { today, overdue, rest };
+  overdue.sort((a, b) => (a.due_date || "").localeCompare(b.due_date || ""));
+  return {
+    today,
+    overdue: uniqueOpenTodosBySeries(overdue),
+    rest,
+  };
+}
+
+/** Одна открытая строка на серию — ближайшая по дате. */
+export function uniqueOpenTodosBySeries(todos: TodoRow[]): TodoRow[] {
+  const dated = [...todos].sort((a, b) => {
+    const ak = todoOccurrenceKeys(a)[0] ?? "9999-99-99";
+    const bk = todoOccurrenceKeys(b)[0] ?? "9999-99-99";
+    return ak.localeCompare(bk) || a.id - b.id;
+  });
+  const seen = new Set<string>();
+  const list: TodoRow[] = [];
+  for (const todo of dated) {
+    const key = seriesKey(todo);
+    if (seen.has(key)) continue;
+    seen.add(key);
+    list.push(todo);
+  }
+  return list;
 }
 
 export function hasActiveFilters(params: {
@@ -108,7 +132,7 @@ export function todoCompletedInRange(
   rangeFrom?: string | null,
   rangeTo?: string | null,
 ): boolean {
-  if (todo.status !== "done") return false;
+  if (todo.status !== "done" || !todo.completed_at) return false;
   if (!rangeFrom || !rangeTo) return true;
   const key = dueDateKey(todo.completed_at);
   if (!key) return false;

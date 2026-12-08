@@ -1,5 +1,4 @@
 import type { TodoRow } from "@/components/TodoList";
-import { isRecurring, nextDueDate } from "@/lib/recurrence";
 import { calendarAnchorIso } from "@/lib/utils";
 
 export const WEEKDAY_LABELS = ["Пн", "Вт", "Ср", "Чт", "Пт", "Сб", "Вс"] as const;
@@ -178,25 +177,14 @@ function todoAnchorKey(todo: TodoRow): string | null {
   return anchor ? dueDateKey(anchor) : null;
 }
 
-/** Даты вхождений: шаги повтора от создания до якоря, якорь всегда включён. */
+/** Дата этой задачи на календаре. Повтор — отдельные строки серии. */
 export function todoOccurrenceKeys(todo: TodoRow): string[] {
   const anchorKey = todoAnchorKey(todo);
-  if (!anchorKey) return [];
-  const keys = new Set<string>([anchorKey]);
-  if (!isRecurring(todo.recurrence) || !todo.created_at) {
-    return [anchorKey];
-  }
-  const created = new Date(todo.created_at);
-  if (Number.isNaN(created.getTime())) return [anchorKey];
-  if (toDateKey(created) > anchorKey) return [anchorKey];
-  let cursor = new Date(created.getTime());
-  let guard = 0;
-  while (toDateKey(cursor) <= anchorKey && guard < 400) {
-    keys.add(toDateKey(cursor));
-    cursor = nextDueDate(cursor, todo.recurrence);
-    guard += 1;
-  }
-  return [...keys].sort();
+  return anchorKey ? [anchorKey] : [];
+}
+
+export function seriesKey(row: { id: number; series_id?: string | null }): string {
+  return row.series_id || `id:${row.id}`;
 }
 
 export function todoOccursOnKey(todo: TodoRow, dateKey: string): boolean {
@@ -241,7 +229,7 @@ export function groupTodosForMonth(
       pushEntry(map, {
         todo,
         dateKey,
-        virtual: dateKey !== anchorKey,
+        virtual: false,
       });
     }
   }
@@ -257,20 +245,21 @@ export function sortCalendarEntries(entries: CalendarEntry[]): CalendarEntry[] {
   });
 }
 
-/** Уникальные задачи, которые попадают на дни диапазона (якорь или повтор). */
+/** Уникальные задачи диапазона: одна строка на серию, ближайшее вхождение. */
 export function uniqueTodosInRange(
   byDay: Map<string, CalendarEntry[]>,
   rangeFrom: string,
   rangeTo: string,
 ): TodoRow[] {
-  const seen = new Set<number>();
+  const seen = new Set<string>();
   const list: TodoRow[] = [];
   const keys = [...byDay.keys()].sort();
   for (const key of keys) {
     if (key < rangeFrom || key > rangeTo) continue;
     for (const entry of byDay.get(key) ?? []) {
-      if (seen.has(entry.todo.id)) continue;
-      seen.add(entry.todo.id);
+      const id = seriesKey(entry.todo);
+      if (seen.has(id)) continue;
+      seen.add(id);
       list.push(entry.todo);
     }
   }

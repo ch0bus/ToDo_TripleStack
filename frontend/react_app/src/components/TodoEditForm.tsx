@@ -1,4 +1,7 @@
 import { useEffect, useState, type FormEvent, type ReactNode } from "react";
+import { useNavigate } from "react-router-dom";
+
+import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 import { DateTimeField } from "@/components/DateTimeField";
 import { RecurrenceSelect } from "@/components/RecurrenceSelect";
@@ -17,7 +20,7 @@ import {
 } from "@/lib/labels";
 import { type RecurrenceValue } from "@/lib/recurrence";
 import { useHiddenSystemTags, visibleTagOptions, type TagOption } from "@/lib/tags";
-import { btnPrimary, propertyControlClass } from "@/lib/uiClasses";
+import { btnPrimary, btnSecondary, propertyControlClass } from "@/lib/uiClasses";
 import {
   formatDateStamp,
   formatDueCountdown,
@@ -72,6 +75,7 @@ export function TodoEditForm({
   children,
 }: TodoEditFormProps) {
   const { pushToast } = useToast();
+  const navigate = useNavigate();
   const { hidden } = useHiddenSystemTags();
   const [title, setTitle] = useState(todo.title);
   const [description, setDescription] = useState(todo.description ?? "");
@@ -89,6 +93,7 @@ export function TodoEditForm({
   );
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
+  const [confirmFuture, setConfirmFuture] = useState(false);
 
   useEffect(() => {
     setTitle(todo.title);
@@ -124,8 +129,7 @@ export function TodoEditForm({
     );
   }
 
-  async function handleSubmit(e: FormEvent) {
-    e.preventDefault();
+  async function save(scope: "this" | "future") {
     const trimmed = title.trim();
     if (!trimmed || !dirty) return;
 
@@ -142,6 +146,7 @@ export function TodoEditForm({
         event_date: eventDate ? new Date(eventDate).toISOString() : null,
         due_date: dueDate ? new Date(dueDate).toISOString() : null,
         tag_ids: tagIds,
+        series_scope: scope,
       };
 
       const res = await apiFetch(`/todos/${todo.id}/`, {
@@ -161,13 +166,39 @@ export function TodoEditForm({
       setRecurrence((updated.recurrence as RecurrenceValue) || "never");
       setTagIds(updated.tags?.map((t) => t.id) ?? []);
       onSaved(updated);
-      pushToast("Изменения сохранены", "success");
+      pushToast(
+        scope === "future" ? "Сохранено для будущих дней" : "Изменения сохранены",
+        "success",
+      );
     } catch (err) {
       console.error(err);
       setError("Не удалось сохранить задачу");
       pushToast("Не удалось сохранить задачу", "error");
     } finally {
       setLoading(false);
+    }
+  }
+
+  async function handleSubmit(e: FormEvent) {
+    e.preventDefault();
+    await save("this");
+  }
+
+  async function deleteFuture() {
+    try {
+      setLoading(true);
+      const res = await apiFetch(
+        `/todos/${todo.id}/?series_scope=future`,
+        { method: "DELETE" },
+      );
+      if (!res.ok && res.status !== 204) throw new Error("delete failed");
+      pushToast("Будущие дни серии удалены", "success");
+      navigate("/");
+    } catch (err) {
+      console.error(err);
+      pushToast("Не удалось удалить серию", "error");
+      setLoading(false);
+      setConfirmFuture(false);
     }
   }
 
@@ -320,7 +351,7 @@ export function TodoEditForm({
               />
               {recurrence !== "never" && (
                 <p className="px-1.5 text-[10px] leading-snug text-app-subtle">
-                  Повтор от создания до даты события, а если её нет — до срока.
+                  Правило серии. Сохранение меняет только этот день.
                 </p>
               )}
             </SideProperty>
@@ -381,19 +412,49 @@ export function TodoEditForm({
             )}
           </div>
 
-          {dirty && (
-            <div className="sticky bottom-0 mt-auto border-t border-app bg-app-header px-4 py-3 backdrop-blur lg:static lg:bg-transparent">
-              <button
-                type="submit"
-                disabled={loading || !title.trim()}
-                className={btnPrimary + " w-full"}
-              >
-                {loading ? "Сохранение..." : "Сохранить"}
-              </button>
+          {(dirty || todo.series_id) && (
+            <div className="sticky bottom-0 mt-auto space-y-2 border-t border-app bg-app-header px-4 py-3 backdrop-blur lg:static lg:bg-transparent">
+              {dirty ? (
+                <button
+                  type="submit"
+                  disabled={loading || !title.trim()}
+                  className={btnPrimary + " w-full"}
+                >
+                  {loading ? "Сохранение..." : "Сохранить"}
+                </button>
+              ) : null}
+              {todo.series_id && dirty ? (
+                <button
+                  type="button"
+                  disabled={loading || !title.trim()}
+                  onClick={() => void save("future")}
+                  className={btnSecondary + " w-full"}
+                >
+                  Применить к будущим
+                </button>
+              ) : null}
+              {todo.series_id ? (
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => setConfirmFuture(true)}
+                  className="w-full rounded-md px-4 py-2 text-sm text-[var(--app-danger)] hover:bg-red-500/10 disabled:opacity-50"
+                >
+                  Удалить будущие
+                </button>
+              ) : null}
             </div>
           )}
         </aside>
       </div>
+      <ConfirmDialog
+        open={confirmFuture}
+        title="Удалить будущие дни?"
+        message={`«${todo.title}» и все более поздние дни этой серии будут удалены.`}
+        loading={loading}
+        onConfirm={() => void deleteFuture()}
+        onCancel={() => setConfirmFuture(false)}
+      />
     </form>
   );
 }

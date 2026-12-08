@@ -1,6 +1,5 @@
 import type { ReactNode } from "react";
 
-import { CalendarOccurrenceRow } from "@/components/CalendarOccurrenceRow";
 import { DayNoteEditor } from "@/components/DayNoteEditor";
 import { EventList } from "@/components/EventList";
 import { TodoItem } from "@/components/TodoItem";
@@ -73,14 +72,7 @@ export function CalendarSelectedDay({
       ) : null}
       {showTodos && selectedEntries.length > 0 ? (
         <ul className="space-y-3">
-          {selectedEntries.map((entry) =>
-            entry.virtual ? (
-              <CalendarOccurrenceRow
-                key={`${entry.todo.id}-${entry.dateKey}`}
-                todo={entry.todo}
-                dateKey={entry.dateKey}
-              />
-            ) : (
+          {selectedEntries.map((entry) => (
               <TodoItem
                 key={entry.todo.id}
                 todo={entry.todo}
@@ -89,8 +81,7 @@ export function CalendarSelectedDay({
                 whenMode="day"
                 occurrenceKey={entry.dateKey}
               />
-            ),
-          )}
+          ))}
         </ul>
       ) : null}
       {empty ? (

@@ -25,12 +25,14 @@ function summaryFromItems(items: Subtask[]): SubtasksSummary {
 interface SubtaskListProps {
   todoId: number;
   embedded?: boolean;
+  bare?: boolean;
   onSummaryChange?: (summary: SubtasksSummary) => void;
 }
 
 export function SubtaskList({
   todoId,
   embedded,
+  bare,
   onSummaryChange,
 }: SubtaskListProps) {
   const [items, setItems] = useState<Subtask[]>([]);
@@ -153,32 +155,43 @@ export function SubtaskList({
   const pct =
     summary.total > 0 ? Math.round((summary.done / summary.total) * 100) : 0;
 
-  const sectionClass = embedded
-    ? "border-t border-app px-4 py-4 sm:px-5 sm:py-5"
-    : "mt-8 p-4 rounded-xl border border-app bg-app-surface shadow-app";
+  const sectionClass = bare
+    ? ""
+    : embedded
+      ? "border-t border-app px-4 py-4 sm:px-5 sm:py-5"
+      : "mt-8 p-4 rounded-xl border border-app bg-app-surface shadow-app";
 
   return (
     <>
       <section className={sectionClass}>
-        <div className="mb-3 flex flex-wrap items-center justify-between gap-2">
-          <h2 className="text-[10px] font-semibold uppercase tracking-wider text-app-subtle">
-            Подзадачи
-          </h2>
-          {!loading && summary.total > 0 && (
-            <div className="flex items-center gap-2 text-xs text-app-muted">
-              <span
-                className="inline-flex h-1.5 w-12 overflow-hidden rounded-full bg-app-border"
-                aria-hidden
-              >
+        {bare && (loading || summary.total === 0) ? null : (
+          <div
+            className={
+              "mb-3 flex flex-wrap items-center gap-2 " +
+              (bare ? "justify-end" : "justify-between")
+            }
+          >
+            {bare ? null : (
+              <h2 className="text-[10px] font-semibold uppercase tracking-wider text-app-subtle">
+                Подзадачи
+              </h2>
+            )}
+            {!loading && summary.total > 0 && (
+              <div className="flex items-center gap-2 text-xs text-app-muted">
                 <span
-                  className="h-full rounded-full bg-blue-500 transition-all"
-                  style={{ width: `${pct}%` }}
-                />
-              </span>
-              {summary.done}/{summary.total}
-            </div>
-          )}
-        </div>
+                  className="inline-flex h-1.5 w-12 overflow-hidden rounded-full bg-app-border"
+                  aria-hidden
+                >
+                  <span
+                    className="h-full rounded-full bg-blue-500 transition-all"
+                    style={{ width: `${pct}%` }}
+                  />
+                </span>
+                {summary.done}/{summary.total}
+              </div>
+            )}
+          </div>
+        )}
 
         {error && <p className="mb-2 text-xs text-red-300">{error}</p>}
 

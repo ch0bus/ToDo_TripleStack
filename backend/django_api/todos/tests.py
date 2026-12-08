@@ -7,7 +7,6 @@ from rest_framework.test import APITestCase
 from todos.models import (
     DayNote,
     Event,
-    EventAttendance,
     Recurrence,
     Status,
     Subtask,
@@ -227,26 +226,24 @@ class CalendarRangeTests(APITestCase):
             user=self.user, title="out", due_date=_dt(2026, 8, 1)
         )
         undated = Todo.objects.create(user=self.user, title="none")
-        overlapping = Todo.objects.create(
+        later = Todo.objects.create(
             user=self.user,
             title="rep",
             recurrence=Recurrence.DAILY,
-            due_date=_dt(2026, 4, 1),
+            due_date=_dt(2026, 4, 15),
         )
-        Todo.objects.filter(pk=overlapping.pk).update(created_at=_dt(2026, 1, 1))
         finished = Todo.objects.create(
             user=self.user,
             title="old-rep",
             recurrence=Recurrence.WEEKLY,
             due_date=_dt(2026, 2, 10),
         )
-        Todo.objects.filter(pk=finished.pk).update(created_at=_dt(2026, 1, 1))
 
         ids = self._ids("/api/todos/?from=2026-03-01&to=2026-03-31")
         self.assertIn(inside.id, ids)
         self.assertIn(event_only.id, ids)
         self.assertIn(undated.id, ids)
-        self.assertIn(overlapping.id, ids)
+        self.assertNotIn(later.id, ids)
         self.assertNotIn(outside.id, ids)
         self.assertNotIn(finished.id, ids)
 
@@ -269,6 +266,13 @@ class CalendarRangeTests(APITestCase):
             start_at=_dt(2026, 1, 5),
             recurrence=Recurrence.WEEKLY,
         )
+        march_copy = Event.objects.create(
+            user=self.user,
+            title="week",
+            start_at=_dt(2026, 3, 9),
+            recurrence=Recurrence.WEEKLY,
+            series_id=weekly.series_id,
+        )
         future_weekly = Event.objects.create(
             user=self.user,
             title="later",
@@ -278,7 +282,8 @@ class CalendarRangeTests(APITestCase):
         ids = self._ids("/api/events/?from=2026-03-01&to=2026-03-31")
         self.assertIn(inside.id, ids)
         self.assertIn(spanning.id, ids)
-        self.assertIn(weekly.id, ids)
+        self.assertIn(march_copy.id, ids)
+        self.assertNotIn(weekly.id, ids)
         self.assertNotIn(outside.id, ids)
         self.assertNotIn(future_weekly.id, ids)
 
@@ -315,15 +320,16 @@ class EventAttendanceTests(APITestCase):
 
     def test_list_includes_attended_dates(self):
         event = Event.objects.create(
-            user=self.user, title="Встреча", start_at=_dt(2026, 3, 15, 10)
-        )
-        EventAttendance.objects.create(
-            event=event, occurrence_date=event.start_at.date()
+            user=self.user,
+            title="Встреча",
+            start_at=_dt(2026, 3, 15, 10),
+            attended=True,
         )
         res = self.client.get("/api/events/")
         self.assertEqual(res.status_code, 200)
         row = next(item for item in res.data if item["id"] == event.id)
         self.assertEqual(row["attended_dates"], ["2026-03-15"])
+        self.assertTrue(row["attended"])
 
     def test_put_attendance_toggles_occurrence(self):
         event = Event.objects.create(
@@ -336,18 +342,17 @@ class EventAttendanceTests(APITestCase):
         )
         self.assertEqual(res.status_code, 200, res.data)
         self.assertEqual(res.data["attended_dates"], ["2026-03-15"])
-        self.assertTrue(
-            EventAttendance.objects.filter(
-                event=event, occurrence_date="2026-03-15"
-            ).exists()
-        )
+        self.assertTrue(res.data["attended"])
+        event.refresh_from_db()
+        self.assertTrue(event.attended)
         res = self.client.put(
             f"/api/events/{event.id}/attendance/",
-            {"occurrence_date": "2026-03-15", "attended": False},
+            {"attended": False},
             format="json",
         )
         self.assertEqual(res.status_code, 200, res.data)
         self.assertEqual(res.data["attended_dates"], [])
+        self.assertFalse(res.data["attended"])
 
     def test_cannot_mark_another_users_event(self):
         event = Event.objects.create(
@@ -359,29 +364,40 @@ class EventAttendanceTests(APITestCase):
             format="json",
         )
         self.assertEqual(res.status_code, 404)
-        self.assertFalse(EventAttendance.objects.exists())
+        event.refresh_from_db()
+        self.assertFalse(event.attended)
 
     def test_recurring_last_missed_is_one_occurrence(self):
         from datetime import timezone as tz
+        from uuid import uuid4
         from zoneinfo import ZoneInfo
 
-        from todos.event_occurrence import last_missed_occurrence
+        from todos.event_occurrence import missed_event_marks
 
-        event = Event.objects.create(
+        series = uuid4()
+        early = Event.objects.create(
             user=self.user,
             title="Стендап",
             start_at=_dt(2026, 3, 10, 10),
             end_at=_dt(2026, 3, 10, 11),
             recurrence=Recurrence.DAILY,
+            series_id=series,
+        )
+        Event.objects.create(
+            user=self.user,
+            title="Стендап",
+            start_at=_dt(2026, 3, 14, 10),
+            end_at=_dt(2026, 3, 14, 11),
+            recurrence=Recurrence.DAILY,
+            series_id=series,
         )
         now = datetime(2026, 3, 15, 12, tzinfo=tz.utc)
-        missed = last_missed_occurrence(event, now, ZoneInfo("UTC"))
-        self.assertIsNotNone(missed)
-        self.assertEqual(missed[1].isoformat(), "2026-03-15")
-        EventAttendance.objects.create(event=event, occurrence_date=missed[1])
-        event = Event.objects.prefetch_related("attendances").get(pk=event.pk)
-        missed = last_missed_occurrence(event, now, ZoneInfo("UTC"))
-        self.assertEqual(missed[1].isoformat(), "2026-03-14")
+        marks = missed_event_marks(
+            Event.objects.filter(user=self.user), now, ZoneInfo("UTC")
+        )
+        self.assertEqual(len(marks), 1)
+        self.assertEqual(marks[0][1].isoformat(), "2026-03-10")
+        self.assertEqual(marks[0][0].id, early.id)
 
 
 class SearchTests(APITestCase):
@@ -749,3 +765,95 @@ class ShiftDayHoursTests(APITestCase):
             format="json",
         )
         self.assertEqual(res.status_code, 400)
+
+
+class SeriesMaterializeTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="series",
+            email="series@example.com",
+            password="password123",
+        )
+        self.client.force_authenticate(self.user)
+
+    def test_post_daily_todo_creates_horizon_instances(self):
+        res = self.client.post(
+            "/api/todos/",
+            {
+                "title": "Витамин",
+                "recurrence": "daily",
+                "event_date": "2026-03-01T09:00:00Z",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertTrue(res.data["series_id"])
+        rows = Todo.objects.filter(user=self.user, series_id=res.data["series_id"])
+        self.assertGreater(rows.count(), 80)
+        self.assertEqual(rows.filter(event_date__date="2026-03-01").count(), 1)
+
+    def test_post_weekly_event_creates_horizon_instances(self):
+        res = self.client.post(
+            "/api/events/",
+            {
+                "title": "Стендап",
+                "start_at": "2026-03-02T10:00:00Z",
+                "end_at": "2026-03-02T10:30:00Z",
+                "recurrence": "weekly",
+            },
+            format="json",
+        )
+        self.assertEqual(res.status_code, 201, res.data)
+        self.assertTrue(res.data["series_id"])
+        rows = Event.objects.filter(user=self.user, series_id=res.data["series_id"])
+        self.assertGreaterEqual(rows.count(), 12)
+        self.assertLess(rows.count(), 20)
+
+    def test_apply_future_renames_later_todos(self):
+        first = self.client.post(
+            "/api/todos/",
+            {
+                "title": "Старое",
+                "recurrence": "weekly",
+                "due_date": "2026-03-02T18:00:00Z",
+            },
+            format="json",
+        ).data
+        origin = Todo.objects.get(pk=first["id"])
+        later = (
+            Todo.objects.filter(series_id=origin.series_id)
+            .exclude(pk=origin.pk)
+            .order_by("due_date")
+            .first()
+        )
+        res = self.client.patch(
+            f"/api/todos/{origin.id}/",
+            {"title": "Новое", "series_scope": "future"},
+            format="json",
+        )
+        self.assertEqual(res.status_code, 200, res.data)
+        later.refresh_from_db()
+        origin.refresh_from_db()
+        self.assertEqual(origin.title, "Новое")
+        self.assertEqual(later.title, "Новое")
+
+    def test_delete_future_keeps_past(self):
+        created = self.client.post(
+            "/api/todos/",
+            {
+                "title": "Серия",
+                "recurrence": "weekly",
+                "due_date": "2026-03-02T18:00:00Z",
+            },
+            format="json",
+        ).data
+        series_id = created["series_id"]
+        ordered = list(
+            Todo.objects.filter(series_id=series_id).order_by("due_date", "id")
+        )
+        second = ordered[1]
+        res = self.client.delete(f"/api/todos/{second.id}/?series_scope=future")
+        self.assertEqual(res.status_code, 204)
+        left = list(Todo.objects.filter(series_id=series_id))
+        self.assertEqual(len(left), 1)
+        self.assertEqual(left[0].id, ordered[0].id)
