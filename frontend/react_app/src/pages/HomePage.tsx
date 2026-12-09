@@ -21,6 +21,12 @@ import { WeekDayStrip } from "@/components/WeekDayStrip";
 import { apiFetch } from "@/lib/api";
 import { getAccessToken } from "@/lib/auth";
 import {
+  bootInboxCache,
+  readInboxCache,
+  writeInboxCache,
+  type InboxPayload,
+} from "@/lib/inboxCache";
+import {
   addDays,
   formatInboxDayTitle,
   groupTodosForMonth,
@@ -60,17 +66,6 @@ import {
 import { parseTodoSort, sortInboxDayEntries, sortTodos } from "@/lib/todoSort";
 import type { TagOption } from "@/lib/tags";
 import { btnPrimary } from "@/lib/uiClasses";
-
-type InboxPayload = {
-  todos: TodoRow[];
-  events: CalendarEvent[];
-  todo_total: number;
-  event_total: number;
-  todo_done_total: number;
-  todo_done_in_range: number;
-  event_attended_total: number;
-  event_attended_in_range: number;
-};
 
 function buildInboxQuery(params: {
   from: string;
@@ -191,20 +186,31 @@ export function HomePage() {
   const { registerFiltersToggle, registerAddTarget } = useAppShell();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
-  const [todos, setTodos] = useState<TodoRow[]>([]);
+  const bootRef = useRef<ReturnType<typeof bootInboxCache> | undefined>(undefined);
+  if (bootRef.current === undefined) bootRef.current = bootInboxCache();
+  const boot = bootRef.current;
+  const [todos, setTodos] = useState<TodoRow[]>(() => boot?.inbox.todos ?? []);
   const [tags, setTags] = useState<TagOption[]>([]);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !boot);
   const [refreshing, setRefreshing] = useState(false);
-  const loadedOnce = useRef(false);
+  const loadedOnce = useRef(Boolean(boot));
   const [error, setError] = useState("");
-  const [weekNotes, setWeekNotes] = useState<DayNote[]>([]);
-  const [events, setEvents] = useState<CalendarEvent[]>([]);
-  const [todoTotal, setTodoTotal] = useState(0);
-  const [eventTotal, setEventTotal] = useState(0);
-  const [todoDoneTotal, setTodoDoneTotal] = useState(0);
-  const [todoDoneInRange, setTodoDoneInRange] = useState(0);
-  const [eventAttendedTotal, setEventAttendedTotal] = useState(0);
-  const [eventAttendedInRange, setEventAttendedInRange] = useState(0);
+  const [weekNotes, setWeekNotes] = useState<DayNote[]>(() => boot?.notes ?? []);
+  const [events, setEvents] = useState<CalendarEvent[]>(() => boot?.inbox.events ?? []);
+  const [todoTotal, setTodoTotal] = useState(() => boot?.inbox.todo_total ?? 0);
+  const [eventTotal, setEventTotal] = useState(() => boot?.inbox.event_total ?? 0);
+  const [todoDoneTotal, setTodoDoneTotal] = useState(
+    () => boot?.inbox.todo_done_total ?? 0,
+  );
+  const [todoDoneInRange, setTodoDoneInRange] = useState(
+    () => boot?.inbox.todo_done_in_range ?? 0,
+  );
+  const [eventAttendedTotal, setEventAttendedTotal] = useState(
+    () => boot?.inbox.event_attended_total ?? 0,
+  );
+  const [eventAttendedInRange, setEventAttendedInRange] = useState(
+    () => boot?.inbox.event_attended_in_range ?? 0,
+  );
   const today = useMemo(() => new Date(), []);
   const todayKey = toDateKey(today);
   const selectedDate = useMemo(() => {
@@ -223,6 +229,14 @@ export function HomePage() {
   const tag = searchParams.get("tag") ?? undefined;
   const inboxScope = parseInboxScope(searchParams.get("scope"));
 
+  const inboxCacheKey = useMemo(
+    () => ({ from: weekFrom, to: weekTo, priority, tag }),
+    [weekFrom, weekTo, priority, tag],
+  );
+  const notesRef = useRef(weekNotes);
+  notesRef.current = weekNotes;
+  const inboxRef = useRef<InboxPayload | null>(boot?.inbox ?? null);
+
   const fetchDashboard = useCallback(async () => {
     const res = await apiFetch(
       buildInboxQuery({
@@ -236,16 +250,21 @@ export function HomePage() {
     return (await res.json()) as InboxPayload;
   }, [priority, tag, weekFrom, weekTo]);
 
-  const applyInbox = useCallback((data: InboxPayload) => {
-    setTodos(data.todos);
-    setEvents(data.events);
-    setTodoTotal(data.todo_total);
-    setEventTotal(data.event_total);
-    setTodoDoneTotal(data.todo_done_total);
-    setTodoDoneInRange(data.todo_done_in_range);
-    setEventAttendedTotal(data.event_attended_total);
-    setEventAttendedInRange(data.event_attended_in_range);
-  }, []);
+  const applyInbox = useCallback(
+    (data: InboxPayload, notes: DayNote[] = notesRef.current) => {
+      inboxRef.current = data;
+      setTodos(data.todos);
+      setEvents(data.events);
+      setTodoTotal(data.todo_total);
+      setEventTotal(data.event_total);
+      setTodoDoneTotal(data.todo_done_total);
+      setTodoDoneInRange(data.todo_done_in_range);
+      setEventAttendedTotal(data.event_attended_total);
+      setEventAttendedInRange(data.event_attended_in_range);
+      writeInboxCache(inboxCacheKey, { inbox: data, notes });
+    },
+    [inboxCacheKey],
+  );
 
   useEffect(() => {
     if (!hasToken) {
@@ -278,13 +297,17 @@ export function HomePage() {
       const res = await apiFetch(`/day-notes/?${notesQuery.toString()}`);
       if (!res.ok || cancelled) return;
       const notes = (await res.json()) as DayNote[];
-      if (!cancelled) setWeekNotes(notes);
+      if (cancelled) return;
+      setWeekNotes(notes);
+      if (inboxRef.current) {
+        writeInboxCache(inboxCacheKey, { inbox: inboxRef.current, notes });
+      }
     }
     void loadWeekNotes();
     return () => {
       cancelled = true;
     };
-  }, [hasToken, weekFrom, weekTo, tag, location.pathname]);
+  }, [hasToken, weekFrom, weekTo, tag, inboxCacheKey, location.pathname]);
 
   useEffect(() => {
     if (!hasToken) {
@@ -297,6 +320,13 @@ export function HomePage() {
     async function load() {
       try {
         setError("");
+        const cached = readInboxCache(inboxCacheKey);
+        if (cached) {
+          applyInbox(cached.inbox, cached.notes);
+          setWeekNotes(cached.notes);
+          loadedOnce.current = true;
+          setLoading(false);
+        }
         if (loadedOnce.current) {
           barTimer = window.setTimeout(() => {
             if (!cancelled) setRefreshing(true);
@@ -325,7 +355,7 @@ export function HomePage() {
       cancelled = true;
       window.clearTimeout(barTimer);
     };
-  }, [hasToken, fetchDashboard, applyInbox, location.pathname]);
+  }, [hasToken, fetchDashboard, applyInbox, inboxCacheKey, location.pathname]);
 
   const filtersActive = hasActiveFilters({
     priority,
@@ -513,6 +543,9 @@ export function HomePage() {
     setWeekNotes((prev) => {
       const next = prev.filter((item) => item.date !== selectedKey);
       if (note) next.push(note);
+      if (inboxRef.current) {
+        writeInboxCache(inboxCacheKey, { inbox: inboxRef.current, notes: next });
+      }
       return next;
     });
   }

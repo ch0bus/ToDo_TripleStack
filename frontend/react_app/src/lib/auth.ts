@@ -1,3 +1,4 @@
+import { clearInboxCache } from "@/lib/inboxCache";
 import { getApiBaseOverride } from "@/lib/settings";
 
 const ACCESS_KEY = "todo_access_token";
@@ -35,6 +36,7 @@ export function clearTokens(): void {
   localStorage.removeItem(ACCESS_KEY);
   localStorage.removeItem(REFRESH_KEY);
   localStorage.removeItem(USERNAME_KEY);
+  clearInboxCache();
 }
 
 export function apiBaseUrl(): string {
