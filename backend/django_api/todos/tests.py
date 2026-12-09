@@ -984,3 +984,71 @@ class SeriesMaterializeTests(APITestCase):
         res = self.client.delete(f"/api/events/{ordered[1].id}/?series_scope=all")
         self.assertEqual(res.status_code, 204)
         self.assertEqual(Event.objects.filter(series_id=series_id).count(), 0)
+
+
+class InboxLoadTests(APITestCase):
+    def setUp(self):
+        self.user = User.objects.create_user(
+            username="inbox",
+            email="inbox@example.com",
+            password="password123",
+        )
+        self.client.force_authenticate(self.user)
+
+    def test_inbox_requires_range(self):
+        res = self.client.get("/api/inbox/")
+        self.assertEqual(res.status_code, 400)
+
+    def test_inbox_does_not_dump_horizon(self):
+        created = self.client.post(
+            "/api/todos/",
+            {
+                "title": "Витамин",
+                "recurrence": "daily",
+                "event_date": "2026-03-01T09:00:00Z",
+            },
+            format="json",
+        ).data
+        self.assertGreater(
+            Todo.objects.filter(series_id=created["series_id"]).count(), 80
+        )
+        res = self.client.get("/api/inbox/?from=2026-03-02&to=2026-03-08")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertLess(len(res.data["todos"]), 20)
+        self.assertEqual(res.data["todo_total"], 1)
+        titles = {row["title"] for row in res.data["todos"]}
+        self.assertEqual(titles, {"Витамин"})
+
+    def test_unique_series_collapses_todo_list(self):
+        self.client.post(
+            "/api/todos/",
+            {
+                "title": "Серия",
+                "recurrence": "weekly",
+                "due_date": "2026-03-02T18:00:00Z",
+            },
+            format="json",
+        )
+        full = self.client.get("/api/todos/")
+        collapsed = self.client.get("/api/todos/?unique_series=true")
+        self.assertGreater(len(full.data), 8)
+        self.assertEqual(len(collapsed.data), 1)
+
+    def test_inbox_events_unique_outside_week(self):
+        created = self.client.post(
+            "/api/events/",
+            {
+                "title": "Стендап",
+                "start_at": "2026-03-02T10:00:00Z",
+                "end_at": "2026-03-02T10:30:00Z",
+                "recurrence": "weekly",
+            },
+            format="json",
+        ).data
+        self.assertGreater(
+            Event.objects.filter(series_id=created["series_id"]).count(), 8
+        )
+        res = self.client.get("/api/inbox/?from=2026-03-02&to=2026-03-08")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertLess(len(res.data["events"]), 8)
+        self.assertEqual(res.data["event_total"], 1)

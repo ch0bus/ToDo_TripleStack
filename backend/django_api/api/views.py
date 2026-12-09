@@ -2,6 +2,7 @@ from datetime import date, timedelta
 
 from django.contrib.auth import get_user_model
 from django.db.models import Count, Q
+from django.db.models.functions import Coalesce
 from django.shortcuts import get_object_or_404
 from django.utils import timezone
 from rest_framework import generics, permissions, status, viewsets
@@ -143,6 +144,61 @@ def _filter_events_for_calendar(qs, start: date, end: date):
     )
 
 
+def _truthy(value: str | None) -> bool:
+    return (value or "").lower() in ("true", "1", "yes")
+
+
+def _unique_series_ids(qs, order_fields) -> list[int]:
+    """Одна строка на series_id (первая по order_fields) плюс разовые."""
+    oneshot = list(qs.filter(series_id=None).values_list("pk", flat=True))
+    seen: set[str] = set()
+    ids: list[int] = []
+    ranked = (
+        qs.exclude(series_id=None)
+        .order_by(*order_fields)
+        .values_list("pk", "series_id")
+    )
+    for pk, sid in ranked.iterator(chunk_size=500):
+        key = str(sid)
+        if key in seen:
+            continue
+        seen.add(key)
+        ids.append(pk)
+    ids.extend(oneshot)
+    return ids
+
+
+def _unique_series(qs, order_fields):
+    ids = _unique_series_ids(qs, order_fields)
+    if not ids:
+        return qs.none()
+    return qs.filter(pk__in=ids)
+
+
+def _unique_count(qs) -> int:
+    oneshot = qs.filter(series_id=None).count()
+    series = qs.exclude(series_id=None).values("series_id").distinct().count()
+    return oneshot + series
+
+
+def _merge_ids(*id_lists: list[int]) -> list[int]:
+    seen: set[int] = set()
+    merged: list[int] = []
+    for ids in id_lists:
+        for pk in ids:
+            if pk in seen:
+                continue
+            seen.add(pk)
+            merged.append(pk)
+    return merged
+
+
+def _todo_series_order(qs):
+    return qs.annotate(
+        _sort_at=Coalesce("event_date", "due_date", "created_at"),
+    )
+
+
 class RegisterView(generics.CreateAPIView):
     """POST /api/auth/register"""
 
@@ -267,14 +323,14 @@ class TodoViewSet(viewsets.ModelViewSet):
         if due_to:
             qs = qs.filter(due_date__lte=due_to)
 
-        if overdue in ("true", "1", "yes"):
+        if _truthy(overdue):
             qs = qs.filter(due_date__lt=timezone.now()).exclude(status=Status.DONE)
 
-        if due_today in ("true", "1", "yes"):
+        if _truthy(due_today):
             qs = qs.filter(due_date__date=timezone.localdate())
 
         exclude_done = params.get("exclude_done")
-        if exclude_done in ("true", "1", "yes"):
+        if _truthy(exclude_done):
             qs = qs.exclude(status=Status.DONE)
 
         if search:
@@ -286,6 +342,8 @@ class TodoViewSet(viewsets.ModelViewSet):
             range_from, range_to = _optional_date_range(params)
             if range_from and range_to:
                 qs = _filter_todos_for_calendar(qs, range_from, range_to)
+            if _truthy(params.get("unique_series")):
+                qs = _unique_series(_todo_series_order(qs), ("_sort_at", "id"))
 
         # distinct() после annotate/join с тегами сбрасывает Meta.ordering.
         return qs.distinct().order_by("-created_at")
@@ -297,12 +355,15 @@ class TodoViewSet(viewsets.ModelViewSet):
     @action(detail=False, methods=["get"])
     def stats(self, request):
         now = timezone.now()
-        data = Todo.objects.filter(user=request.user).aggregate(
+        qs = Todo.objects.filter(user=request.user)
+        data = qs.aggregate(
             total=Count("id"),
             done=Count("id", filter=Q(status=Status.DONE)),
             in_progress=Count("id", filter=Q(status=Status.IN_PROGRESS)),
             overdue=Count("id", filter=Q(due_date__lt=now) & ~Q(status=Status.DONE)),
         )
+        data["unique_total"] = _unique_count(qs)
+        data["unique_done"] = _unique_count(qs.filter(status=Status.DONE))
         return Response(data)
 
     @extend_schema(
@@ -364,6 +425,12 @@ class TodoViewSet(viewsets.ModelViewSet):
             OpenApiParameter(
                 name="exclude_done",
                 description="true — без задач со статусом done (входящие)",
+                required=False,
+                type=OpenApiTypes.BOOL,
+            ),
+            OpenApiParameter(
+                name="unique_series",
+                description="true — одна строка на серию повтора (самая ранняя дата)",
                 required=False,
                 type=OpenApiTypes.BOOL,
             ),
@@ -781,13 +848,18 @@ class EventViewSet(viewsets.ModelViewSet):
         qs = Event.objects.filter(user=self.request.user).prefetch_related(
             "tags",
         )
-        tag_id = self.request.query_params.get("tag")
+        params = self.request.query_params
+        tag_id = params.get("tag")
         if tag_id:
             qs = qs.filter(tags__id=tag_id)
         if getattr(self, "action", None) == "list":
-            range_from, range_to = _optional_date_range(self.request.query_params)
+            if _truthy(params.get("missed")):
+                qs = qs.filter(attended=False, start_at__lt=timezone.now())
+            range_from, range_to = _optional_date_range(params)
             if range_from and range_to:
                 qs = _filter_events_for_calendar(qs, range_from, range_to)
+            if _truthy(params.get("unique_series")):
+                qs = _unique_series(qs, ("start_at", "id"))
         return qs.distinct()
 
     @extend_schema(
@@ -800,10 +872,38 @@ class EventViewSet(viewsets.ModelViewSet):
                 required=False,
                 type=OpenApiTypes.INT,
             ),
+            OpenApiParameter(
+                name="missed",
+                description="true — закончившиеся без отметки «был»",
+                required=False,
+                type=OpenApiTypes.BOOL,
+            ),
+            OpenApiParameter(
+                name="unique_series",
+                description="true — одна строка на серию повтора (самое раннее start_at)",
+                required=False,
+                type=OpenApiTypes.BOOL,
+            ),
         ],
     )
     def list(self, request, *args, **kwargs):
         return super().list(request, *args, **kwargs)
+
+    @extend_schema(
+        summary="Сводная статистика событий",
+        description="Количество событий: все строки и уникальные серии.",
+    )
+    @action(detail=False, methods=["get"])
+    def stats(self, request):
+        qs = Event.objects.filter(user=request.user)
+        return Response(
+            {
+                "total": qs.count(),
+                "attended": qs.filter(attended=True).count(),
+                "unique_total": _unique_count(qs),
+                "unique_attended": _unique_count(qs.filter(attended=True)),
+            }
+        )
 
     @extend_schema(
         summary="Отметить посещение экземпляра",
@@ -830,6 +930,130 @@ class EventViewSet(viewsets.ModelViewSet):
         else:
             instance.delete()
         return Response(status=status.HTTP_204_NO_CONTENT)
+
+
+class InboxView(APIView):
+    """Главная: окно недели + просроченное + по одной открытой строке на серию."""
+
+    permission_classes = (permissions.IsAuthenticated,)
+
+    @extend_schema(
+        summary="Входящие",
+        description=(
+            "Задачи и события для главной: экземпляры в from…to, "
+            "просроченные и открытые — по одной строке на серию. "
+            "Не отдаёт все 90 дней повтора."
+        ),
+        parameters=[
+            *CALENDAR_RANGE_PARAMETERS,
+            OpenApiParameter(
+                name="priority",
+                description="Приоритет задачи",
+                required=False,
+                type=OpenApiTypes.STR,
+            ),
+            OpenApiParameter(
+                name="tag",
+                description="ID тега",
+                required=False,
+                type=OpenApiTypes.INT,
+            ),
+        ],
+    )
+    def get(self, request):
+        start, end = _optional_date_range(request.query_params)
+        if start is None or end is None:
+            raise ValidationError(
+                {"detail": "Нужны оба параметра from и to (YYYY-MM-DD)."}
+            )
+        user = request.user
+        params = request.query_params
+        priority = params.get("priority")
+        tag_id = params.get("tag")
+        now = timezone.now()
+        today = timezone.localdate()
+
+        todos_base = Todo.objects.filter(user=user)
+        if priority:
+            todos_base = todos_base.filter(priority=priority)
+        if tag_id:
+            todos_base = todos_base.filter(tags__id=tag_id)
+
+        week_todo_ids = list(
+            _filter_todos_for_calendar(todos_base, start, end).values_list(
+                "pk", flat=True
+            )
+        )
+        overdue_todo_ids = _unique_series_ids(
+            _todo_series_order(
+                todos_base.filter(due_date__lt=now).exclude(status=Status.DONE)
+            ),
+            ("_sort_at", "id"),
+        )
+        open_todo_ids = _unique_series_ids(
+            _todo_series_order(todos_base.exclude(status=Status.DONE)),
+            ("_sort_at", "id"),
+        )
+        todo_ids = _merge_ids(week_todo_ids, overdue_todo_ids, open_todo_ids)
+        todos = (
+            _annotated_todos(user).filter(pk__in=todo_ids).distinct()
+            if todo_ids
+            else Todo.objects.none()
+        )
+
+        events_base = Event.objects.filter(user=user)
+        if tag_id:
+            events_base = events_base.filter(tags__id=tag_id)
+
+        week_event_ids = list(
+            _filter_events_for_calendar(events_base, start, end).values_list(
+                "pk", flat=True
+            )
+        )
+        missed_event_ids = _unique_series_ids(
+            events_base.filter(attended=False, start_at__lt=now),
+            ("start_at", "id"),
+        )
+        upcoming_event_ids = _unique_series_ids(
+            events_base.filter(start_at__date__gte=today),
+            ("start_at", "id"),
+        )
+        event_ids = _merge_ids(
+            week_event_ids, missed_event_ids, upcoming_event_ids
+        )
+        events = (
+            Event.objects.filter(user=user, pk__in=event_ids)
+            .prefetch_related("tags")
+            .distinct()
+            if event_ids
+            else Event.objects.none()
+        )
+
+        ctx = {"request": request}
+        done_base = todos_base.filter(status=Status.DONE)
+        attended_base = events_base.filter(attended=True)
+        return Response(
+            {
+                "todos": TodoSerializer(todos, many=True, context=ctx).data,
+                "events": EventSerializer(events, many=True, context=ctx).data,
+                "todo_total": _unique_count(todos_base),
+                "event_total": _unique_count(events_base),
+                "todo_done_total": _unique_count(done_base),
+                "todo_done_in_range": _unique_count(
+                    done_base.filter(
+                        completed_at__date__gte=start,
+                        completed_at__date__lte=end,
+                    )
+                ),
+                "event_attended_total": _unique_count(attended_base),
+                "event_attended_in_range": _unique_count(
+                    attended_base.filter(
+                        start_at__date__gte=start,
+                        start_at__date__lte=end,
+                    )
+                ),
+            }
+        )
 
 
 class DayNotesView(APIView):

@@ -187,6 +187,18 @@ export function seriesKey(row: { id: number; series_id?: string | null }): strin
   return row.series_id || `id:${row.id}`;
 }
 
+export function uniqueSeriesCount<T extends { id: number; series_id?: string | null }>(
+  rows: T[],
+  pred?: (row: T) => boolean,
+): number {
+  const seen = new Set<string>();
+  for (const row of rows) {
+    if (pred && !pred(row)) continue;
+    seen.add(seriesKey(row));
+  }
+  return seen.size;
+}
+
 export function todoOccursOnKey(todo: TodoRow, dateKey: string): boolean {
   return todoOccurrenceKeys(todo).includes(dateKey);
 }

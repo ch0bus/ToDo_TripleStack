@@ -1,21 +1,59 @@
+import { lazy, Suspense } from "react";
 import { BrowserRouter, Navigate, Route, Routes } from "react-router-dom";
 
 import { AppLayout } from "@/layouts/AppLayout";
 import { HomePage } from "@/pages/HomePage";
 import { LoginPage } from "@/pages/LoginPage";
 import { RegisterPage } from "@/pages/RegisterPage";
-import { CalendarPage } from "@/pages/CalendarPage";
-import { DayNotePage } from "@/pages/DayNotePage";
-import { NotesPage } from "@/pages/NotesPage";
-import { EventFormPage } from "@/pages/EventFormPage";
-import { ArchiveEventsPage } from "@/pages/ArchiveEventsPage";
-import { ArchiveTodosPage } from "@/pages/ArchiveTodosPage";
-import { SearchPage } from "@/pages/SearchPage";
-import { SettingsPage } from "@/pages/SettingsPage";
-import { ShiftSettingsPage } from "@/pages/ShiftSettingsPage";
-import { TodoCreatePage } from "@/pages/TodoCreatePage";
-import { TodoDetailPage } from "@/pages/TodoDetailPage";
 import { ProtectedRoute } from "@/routes/ProtectedRoute";
+
+const CalendarPage = lazy(() =>
+  import("@/pages/CalendarPage").then((m) => ({ default: m.CalendarPage })),
+);
+const DayNotePage = lazy(() =>
+  import("@/pages/DayNotePage").then((m) => ({ default: m.DayNotePage })),
+);
+const NotesPage = lazy(() =>
+  import("@/pages/NotesPage").then((m) => ({ default: m.NotesPage })),
+);
+const EventFormPage = lazy(() =>
+  import("@/pages/EventFormPage").then((m) => ({ default: m.EventFormPage })),
+);
+const ArchiveEventsPage = lazy(() =>
+  import("@/pages/ArchiveEventsPage").then((m) => ({
+    default: m.ArchiveEventsPage,
+  })),
+);
+const ArchiveTodosPage = lazy(() =>
+  import("@/pages/ArchiveTodosPage").then((m) => ({
+    default: m.ArchiveTodosPage,
+  })),
+);
+const SearchPage = lazy(() =>
+  import("@/pages/SearchPage").then((m) => ({ default: m.SearchPage })),
+);
+const SettingsPage = lazy(() =>
+  import("@/pages/SettingsPage").then((m) => ({ default: m.SettingsPage })),
+);
+const ShiftSettingsPage = lazy(() =>
+  import("@/pages/ShiftSettingsPage").then((m) => ({
+    default: m.ShiftSettingsPage,
+  })),
+);
+const TodoCreatePage = lazy(() =>
+  import("@/pages/TodoCreatePage").then((m) => ({ default: m.TodoCreatePage })),
+);
+const TodoDetailPage = lazy(() =>
+  import("@/pages/TodoDetailPage").then((m) => ({ default: m.TodoDetailPage })),
+);
+
+function PageFallback() {
+  return (
+    <div className="mx-auto max-w-6xl px-4 py-8 text-sm text-app-muted">
+      Загрузка…
+    </div>
+  );
+}
 
 export default function App() {
   return (
@@ -26,7 +64,13 @@ export default function App() {
 
         <Route element={<AppLayout />}>
           <Route path="/" element={<HomePage />} />
-          <Route element={<ProtectedRoute />}>
+          <Route
+            element={
+              <Suspense fallback={<PageFallback />}>
+                <ProtectedRoute />
+              </Suspense>
+            }
+          >
             <Route path="/todos/new" element={<TodoCreatePage />} />
             <Route path="/todos/:todoId" element={<TodoDetailPage />} />
             <Route path="/notes" element={<NotesPage />} />

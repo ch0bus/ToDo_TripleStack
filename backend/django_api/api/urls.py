@@ -19,6 +19,7 @@ from .views import (
     DayNotesView,
     DayNoteDetailView,
     EventViewSet,
+    InboxView,
     SearchView,
 )
 from telegram_bot.views import TelegramBotView, TelegramUnlinkView
@@ -76,6 +77,7 @@ urlpatterns = [
         name="shift-bonus-detail",
     ),
     path("search/", SearchView.as_view(), name="search"),
+    path("inbox/", InboxView.as_view(), name="inbox"),
     path("day-notes/", DayNotesView.as_view(), name="day-notes"),
     path(
         "day-notes/<str:day>/",

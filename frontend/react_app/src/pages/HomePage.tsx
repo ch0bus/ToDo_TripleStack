@@ -28,12 +28,12 @@ import {
   seriesKey,
   startOfWeek,
   toDateKey,
+  uniqueSeriesCount,
   type CalendarEntry,
 } from "@/lib/calendar";
 import { dayNotesMap, type DayNote } from "@/lib/dayNotes";
 import {
   EVENT_SORT_OPTIONS,
-  attendedEventEntries,
   eventColorsInList,
   filterEventsByColor,
   groupEventsForRange,
@@ -55,22 +55,33 @@ import {
   uniqueOpenTodosBySeries,
   inboxBusyDayKeys,
   parseInboxScope,
-  todoCompletedInRange,
   todoInDateRange,
 } from "@/lib/todoFilters";
 import { parseTodoSort, sortInboxDayEntries, sortTodos } from "@/lib/todoSort";
 import type { TagOption } from "@/lib/tags";
 import { btnPrimary } from "@/lib/uiClasses";
 
-function buildTodosQuery(params: {
+type InboxPayload = {
+  todos: TodoRow[];
+  events: CalendarEvent[];
+  todo_total: number;
+  event_total: number;
+  todo_done_total: number;
+  todo_done_in_range: number;
+  event_attended_total: number;
+  event_attended_in_range: number;
+};
+
+function buildInboxQuery(params: {
+  from: string;
+  to: string;
   priority?: string;
   tag?: string;
 }): string {
-  const query = new URLSearchParams();
+  const query = new URLSearchParams({ from: params.from, to: params.to });
   if (params.priority) query.set("priority", params.priority);
   if (params.tag) query.set("tag", params.tag);
-  const qs = query.toString();
-  return qs ? `/todos/?${qs}` : "/todos/";
+  return `/inbox/?${query.toString()}`;
 }
 
 function InboxSection({
@@ -188,6 +199,12 @@ export function HomePage() {
   const [error, setError] = useState("");
   const [weekNotes, setWeekNotes] = useState<DayNote[]>([]);
   const [events, setEvents] = useState<CalendarEvent[]>([]);
+  const [todoTotal, setTodoTotal] = useState(0);
+  const [eventTotal, setEventTotal] = useState(0);
+  const [todoDoneTotal, setTodoDoneTotal] = useState(0);
+  const [todoDoneInRange, setTodoDoneInRange] = useState(0);
+  const [eventAttendedTotal, setEventAttendedTotal] = useState(0);
+  const [eventAttendedInRange, setEventAttendedInRange] = useState(0);
   const today = useMemo(() => new Date(), []);
   const todayKey = toDateKey(today);
   const selectedDate = useMemo(() => {
@@ -207,23 +224,28 @@ export function HomePage() {
   const inboxScope = parseInboxScope(searchParams.get("scope"));
 
   const fetchDashboard = useCallback(async () => {
-    const todosPath = buildTodosQuery({
-      priority,
-      tag,
-    });
-    const eventsPath = tag ? `/events/?tag=${encodeURIComponent(tag)}` : "/events/";
-    const [todosRes, eventsRes] = await Promise.all([
-      apiFetch(todosPath),
-      apiFetch(eventsPath),
-    ]);
-    if (!todosRes.ok) throw new Error("Failed to load todos");
-    return {
-      todos: (await todosRes.json()) as TodoRow[],
-      events: eventsRes.ok
-        ? ((await eventsRes.json()) as CalendarEvent[])
-        : null,
-    };
-  }, [priority, tag]);
+    const res = await apiFetch(
+      buildInboxQuery({
+        from: weekFrom,
+        to: weekTo,
+        priority,
+        tag,
+      }),
+    );
+    if (!res.ok) throw new Error("Failed to load inbox");
+    return (await res.json()) as InboxPayload;
+  }, [priority, tag, weekFrom, weekTo]);
+
+  const applyInbox = useCallback((data: InboxPayload) => {
+    setTodos(data.todos);
+    setEvents(data.events);
+    setTodoTotal(data.todo_total);
+    setEventTotal(data.event_total);
+    setTodoDoneTotal(data.todo_done_total);
+    setTodoDoneInRange(data.todo_done_in_range);
+    setEventAttendedTotal(data.event_attended_total);
+    setEventAttendedInRange(data.event_attended_in_range);
+  }, []);
 
   useEffect(() => {
     if (!hasToken) {
@@ -284,8 +306,7 @@ export function HomePage() {
         }
         const data = await fetchDashboard();
         if (cancelled) return;
-        setTodos(data.todos);
-        if (data.events) setEvents(data.events);
+        applyInbox(data);
         loadedOnce.current = true;
       } catch (e) {
         console.error(e);
@@ -304,7 +325,7 @@ export function HomePage() {
       cancelled = true;
       window.clearTimeout(barTimer);
     };
-  }, [hasToken, fetchDashboard, location.pathname]);
+  }, [hasToken, fetchDashboard, applyInbox, location.pathname]);
 
   const filtersActive = hasActiveFilters({
     priority,
@@ -338,21 +359,20 @@ export function HomePage() {
         : open;
     return sortTodos(uniqueOpenTodosBySeries(rows), restSort);
   }, [restPool, restSort, status]);
-  const doneInScope = useMemo(() => {
-    const pool = inboxScope === "all" ? todos : todos.filter((todo) =>
-      todoCompletedInRange(todo, weekFrom, weekTo),
-    );
-    return pool.filter((todo) => todo.status === "done").length;
-  }, [todos, inboxScope, weekFrom, weekTo]);
+  const doneInScope =
+    inboxScope === "all" ? todoDoneTotal : todoDoneInRange;
   const weekTodoCount = useMemo(
-    () => todos.filter((todo) => todoInDateRange(todo, weekFrom, weekTo)).length,
+    () =>
+      uniqueSeriesCount(todos, (todo) =>
+        todoInDateRange(todo, weekFrom, weekTo),
+      ),
     [todos, weekFrom, weekTo],
   );
   const weekEventCount = useMemo(() => {
     const byDay = groupEventsForRange(events, weekFrom, weekTo);
-    const ids = new Set<number>();
+    const ids = new Set<string>();
     for (const list of byDay.values()) {
-      for (const entry of list) ids.add(entry.event.id);
+      for (const entry of list) ids.add(seriesKey(entry.event));
     }
     return ids.size;
   }, [events, weekFrom, weekTo]);
@@ -399,12 +419,8 @@ export function HomePage() {
       eventSort,
     );
   }, [inboxEventsPool, eventColor, eventSort]);
-  const attendedInScope = useMemo(() => {
-    if (inboxScope === "all") {
-      return attendedEventEntries(events).length;
-    }
-    return attendedEventEntries(events, weekFrom, weekTo).length;
-  }, [events, inboxScope, weekFrom, weekTo]);
+  const attendedInScope =
+    inboxScope === "all" ? eventAttendedTotal : eventAttendedInRange;
   const archiveLinkState = { from: locationFrom(location) };
   const archiveQuery =
     inboxScope === "all"
@@ -468,9 +484,7 @@ export function HomePage() {
       prev.map((t) => (t.id === updated.id ? updated : t)),
     );
     try {
-      const data = await fetchDashboard();
-      setTodos(data.todos);
-      if (data.events) setEvents(data.events);
+      applyInbox(await fetchDashboard());
     } catch {
       /* ignore */
     }
@@ -479,9 +493,7 @@ export function HomePage() {
   async function handleTodoDeleted(id: number) {
     setTodos((prev) => prev.filter((t) => t.id !== id));
     try {
-      const data = await fetchDashboard();
-      setTodos(data.todos);
-      if (data.events) setEvents(data.events);
+      applyInbox(await fetchDashboard());
     } catch {
       /* ignore */
     }
@@ -560,11 +572,11 @@ export function HomePage() {
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
             <p
               className="text-sm text-app-muted"
-              title={`Задачи за неделю ${weekTodoCount}, всего ${todos.length}. События за неделю ${weekEventCount}, всего ${events.length}.`}
+              title={`Задачи за неделю ${weekTodoCount}, всего ${todoTotal}. События за неделю ${weekEventCount}, всего ${eventTotal}.`}
             >
-              Задачи {weekTodoCount}/{todos.length}
+              Задачи {weekTodoCount}/{todoTotal}
               <span className="text-app-subtle"> · </span>
-              События {weekEventCount}/{events.length}
+              События {weekEventCount}/{eventTotal}
             </p>
             <InboxScopeSwitch scope={inboxScope} onChange={setInboxScope} />
           </div>
