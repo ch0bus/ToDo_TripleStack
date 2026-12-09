@@ -154,7 +154,7 @@ export function SettingsPage() {
 
   if (loading) {
     return (
-      <div className="mx-auto max-w-2xl px-4 py-6 md:py-8">
+      <div className="mx-auto max-w-2xl px-4 pt-2 pb-6 md:py-8">
         <SettingsSkeleton />
       </div>
     );
@@ -163,7 +163,7 @@ export function SettingsPage() {
   const initial = (profile?.username ?? "?").slice(0, 1).toUpperCase();
 
   return (
-    <div className="mx-auto max-w-2xl px-4 py-6 md:py-8">
+    <div className="mx-auto max-w-2xl px-4 pt-2 pb-6 md:py-8">
       <header className="mb-8 flex items-center gap-4">
         <div
           className="flex h-14 w-14 shrink-0 items-center justify-center rounded-full bg-[var(--app-accent-soft)] text-lg font-semibold text-app-accent"

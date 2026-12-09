@@ -71,7 +71,7 @@ export function SearchPage() {
     result.todos.length + result.events.length + result.notes.length;
 
   return (
-    <div className="mx-auto min-w-0 max-w-6xl px-4 py-6 md:py-8">
+    <div className="mx-auto min-w-0 max-w-6xl px-4 pt-2 pb-6 md:py-8">
       <div className="relative space-y-6">
         <div>
           <h1 className="mb-3 text-2xl font-semibold">Поиск</h1>

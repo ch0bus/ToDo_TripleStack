@@ -568,7 +568,7 @@ export function HomePage() {
   }
 
   return (
-    <div className="mx-auto min-w-0 max-w-6xl px-4 py-6 md:py-8">
+    <div className="mx-auto min-w-0 max-w-6xl px-4 pt-2 pb-6 md:py-8">
       {error && (
         <div className="mb-4 rounded-md border border-red-700 bg-red-900/40 px-3 py-2 text-sm text-red-200">
           {error}

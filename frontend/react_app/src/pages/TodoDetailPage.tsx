@@ -89,7 +89,7 @@ export function TodoDetailPage() {
   );
 
   return (
-    <div className="mx-auto max-w-5xl px-3 pb-8 pt-4 sm:px-4 sm:pt-6">
+    <div className="mx-auto max-w-5xl px-3 pb-8 pt-2 sm:px-4 sm:pt-6">
       <nav className="mb-4 flex items-center gap-3">
         <Link
           to="/"

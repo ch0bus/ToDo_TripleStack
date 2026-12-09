@@ -189,7 +189,7 @@ export function NotesPage() {
           : "Нет заметок за этот период";
 
   return (
-    <div className="mx-auto min-w-0 max-w-6xl px-4 py-6 md:py-8">
+    <div className="mx-auto min-w-0 max-w-6xl px-4 pt-2 pb-6 md:py-8">
       <div className="relative space-y-6">
         <div>
           <div className="flex flex-col gap-3 sm:flex-row sm:items-start sm:justify-between">
