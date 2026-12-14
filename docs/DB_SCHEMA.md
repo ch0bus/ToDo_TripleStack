@@ -41,7 +41,7 @@ Django: `account.User` (`AbstractUser`).
 | priority | enum | critical, high, medium, low |
 | event_date | datetime | NULL; когда происходит событие |
 | due_date | datetime | NULL; дедлайн выполнения |
-| recurrence | enum | daily, weekly, monthly, never. При создании — шаг серии |
+| recurrence | enum | daily, weekly, monthly, never. Для задач всегда never |
 | series_id | UUID | NULL; общий id экземпляров серии |
 | series_until | date | NULL; конец открытой серии (миграция) |
 | created_at | datetime | auto, момент создания карточки |
@@ -63,7 +63,7 @@ M2M: **todos ↔ tags**, **events ↔ tags**, **day_notes ↔ tags** — оди�
 | start_at | datetime | начало, индекс |
 | end_at | datetime | NULL; не раньше start_at |
 | all_day | bool | default false |
-| recurrence | enum | daily, weekly, monthly, never. При создании — шаг серии |
+| recurrence | enum | daily, weekly, monthly, never. Для событий всегда never |
 | series_id | UUID | NULL; общий id экземпляров серии |
 | series_until | date | NULL |
 | attended | bool | «был» этого экземпляра, не статус Todo |

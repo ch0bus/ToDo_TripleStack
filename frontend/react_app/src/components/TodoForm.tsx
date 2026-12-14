@@ -3,7 +3,6 @@ import { Link } from "react-router-dom";
 
 import { DateTimeField } from "@/components/DateTimeField";
 import { ChoiceChip, PropertyField } from "@/components/FormFields";
-import { RecurrenceSelect } from "@/components/RecurrenceSelect";
 import { PriorityMark, StatusCycleIcon } from "@/components/TodoMarks";
 import { useToast } from "@/contexts/ToastContext";
 import { apiFetch } from "@/lib/api";
@@ -13,9 +12,8 @@ import {
   getPriorityLabel,
   getStatusLabel,
 } from "@/lib/labels";
-import { type RecurrenceValue } from "@/lib/recurrence";
 import { useHiddenSystemTags, visibleTagOptions, type TagOption } from "@/lib/tags";
-import { btnPrimary, propertyControlClass } from "@/lib/uiClasses";
+import { btnPrimary } from "@/lib/uiClasses";
 import {
   formatDueCountdown,
   getCalendarDayDiff,
@@ -43,7 +41,6 @@ export function TodoForm({
   const [status, setStatus] = useState("todo");
   const [eventDate, setEventDate] = useState(defaultEventDate);
   const [dueDate, setDueDate] = useState(defaultDueDate);
-  const [recurrence, setRecurrence] = useState<RecurrenceValue>("never");
   const [tagIds, setTagIds] = useState<number[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
@@ -74,7 +71,7 @@ export function TodoForm({
         description: description.trim() || undefined,
         priority,
         status,
-        recurrence,
+        recurrence: "never",
       };
 
       if (eventDate) {
@@ -238,20 +235,6 @@ export function TodoForm({
             />
           </PropertyField>
         </div>
-
-        <PropertyField label="Повтор" htmlFor="new-todo-recurrence">
-          <RecurrenceSelect
-            id="new-todo-recurrence"
-            value={recurrence}
-            onChange={setRecurrence}
-            className={propertyControlClass}
-          />
-          {recurrence !== "never" && (
-            <p className="text-[10px] leading-snug text-app-subtle">
-              Создаст обычные задачи на каждый день повтора, на 90 дней вперёд.
-            </p>
-          )}
-        </PropertyField>
       </div>
 
       <button

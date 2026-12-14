@@ -2,7 +2,6 @@ import { useEffect, useState, type FormEvent } from "react";
 
 import { DateTimeField } from "@/components/DateTimeField";
 import { PropertyField } from "@/components/FormFields";
-import { RecurrenceSelect } from "@/components/RecurrenceSelect";
 import { TagPicker } from "@/components/TagPicker";
 import { useToast } from "@/contexts/ToastContext";
 import { apiFetch } from "@/lib/api";
@@ -11,10 +10,9 @@ import {
   EVENT_COLOR_PRESETS,
   type CalendarEvent,
 } from "@/lib/events";
-import { type RecurrenceValue } from "@/lib/recurrence";
 import { isHexColor } from "@/lib/shifts";
 import type { TagOption } from "@/lib/tags";
-import { btnPrimary, btnSecondary, propertyControlClass } from "@/lib/uiClasses";
+import { btnPrimary, btnSecondary } from "@/lib/uiClasses";
 import { toDatetimeLocalValue } from "@/lib/utils";
 
 interface EventFormProps {
@@ -39,9 +37,6 @@ export function EventForm({
     event ? toDatetimeLocalValue(event.end_at) : "",
   );
   const [allDay, setAllDay] = useState(event?.all_day ?? false);
-  const [recurrence, setRecurrence] = useState<RecurrenceValue>(
-    (event?.recurrence as RecurrenceValue) || "never",
-  );
   const [color, setColor] = useState(event?.color || DEFAULT_EVENT_COLOR);
   const [tags, setTags] = useState<TagOption[]>([]);
   const [tagIds, setTagIds] = useState<number[]>(
@@ -81,10 +76,10 @@ export function EventForm({
         start_at: startIso,
         end_at: endIso,
         all_day: allDay,
-        recurrence,
         color,
         tag_ids: tagIds,
       };
+      if (!event) body.recurrence = "never";
       if (event) body.series_scope = scope;
       const res = await apiFetch(event ? `/events/${event.id}/` : "/events/", {
         method: event ? "PATCH" : "POST",
@@ -176,22 +171,6 @@ export function EventForm({
           <DateTimeField id="event-end" value={endAt} onChange={setEndAt} />
         </PropertyField>
       </div>
-
-      <PropertyField label="Повтор" htmlFor="event-recurrence">
-        <RecurrenceSelect
-          id="event-recurrence"
-          value={recurrence}
-          onChange={setRecurrence}
-          className={propertyControlClass}
-        />
-        {recurrence !== "never" ? (
-          <p className="text-[10px] leading-snug text-app-subtle">
-            {editing
-              ? "Правило серии. Сохранение меняет только этот день."
-              : "Создаст обычные события на каждый день повтора, на 90 дней вперёд."}
-          </p>
-        ) : null}
-      </PropertyField>
 
       <PropertyField label="Цвет">
         <div className="flex flex-wrap items-center gap-2">

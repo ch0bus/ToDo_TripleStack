@@ -4,7 +4,6 @@ import { useNavigate } from "react-router-dom";
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 
 import { DateTimeField } from "@/components/DateTimeField";
-import { RecurrenceSelect } from "@/components/RecurrenceSelect";
 import type { TodoRow } from "@/components/TodoList";
 import {
   StatusCycleButton,
@@ -18,9 +17,8 @@ import {
   getPriorityLabel,
   getStatusLabel,
 } from "@/lib/labels";
-import { type RecurrenceValue } from "@/lib/recurrence";
 import { useHiddenSystemTags, visibleTagOptions, type TagOption } from "@/lib/tags";
-import { btnPrimary, btnSecondary, propertyControlClass } from "@/lib/uiClasses";
+import { btnPrimary, btnSecondary } from "@/lib/uiClasses";
 import {
   formatDateStamp,
   formatDueCountdown,
@@ -85,9 +83,6 @@ export function TodoEditForm({
     toDatetimeLocalValue(todo.event_date),
   );
   const [dueDate, setDueDate] = useState(() => toDatetimeLocalValue(todo.due_date));
-  const [recurrence, setRecurrence] = useState<RecurrenceValue>(
-    (todo.recurrence as RecurrenceValue) || "never",
-  );
   const [tagIds, setTagIds] = useState<number[]>(
     () => todo.tags?.map((t) => t.id) ?? [],
   );
@@ -103,7 +98,6 @@ export function TodoEditForm({
     setStatus(todo.status);
     setEventDate(toDatetimeLocalValue(todo.event_date));
     setDueDate(toDatetimeLocalValue(todo.due_date));
-    setRecurrence((todo.recurrence as RecurrenceValue) || "never");
     setTagIds(todo.tags?.map((t) => t.id) ?? []);
   }, [todo.id]);
 
@@ -121,7 +115,6 @@ export function TodoEditForm({
     status !== todo.status ||
     eventDate !== toDatetimeLocalValue(todo.event_date) ||
     dueDate !== toDatetimeLocalValue(todo.due_date) ||
-    recurrence !== ((todo.recurrence as RecurrenceValue) || "never") ||
     !sameIdSet(tagIds, todo.tags?.map((t) => t.id) ?? []);
 
   function toggleTag(id: number) {
@@ -144,7 +137,6 @@ export function TodoEditForm({
         description: description.trim(),
         priority,
         status,
-        recurrence,
         event_date: eventDate ? new Date(eventDate).toISOString() : null,
         due_date: dueDate ? new Date(dueDate).toISOString() : null,
         tag_ids: tagIds,
@@ -165,7 +157,6 @@ export function TodoEditForm({
       setStatus(updated.status);
       setEventDate(toDatetimeLocalValue(updated.event_date));
       setDueDate(toDatetimeLocalValue(updated.due_date));
-      setRecurrence((updated.recurrence as RecurrenceValue) || "never");
       setTagIds(updated.tags?.map((t) => t.id) ?? []);
       onSaved(updated);
       pushToast(
@@ -350,20 +341,6 @@ export function TodoEditForm({
                 value={dueDate}
                 onChange={setDueDate}
               />
-            </SideProperty>
-
-            <SideProperty label="Повтор" htmlFor="todo-recurrence">
-              <RecurrenceSelect
-                id="todo-recurrence"
-                value={recurrence}
-                onChange={setRecurrence}
-                className={propertyControlClass}
-              />
-              {recurrence !== "never" && (
-                <p className="px-1.5 text-[10px] leading-snug text-app-subtle">
-                  Правило серии. Сохранение меняет только этот день.
-                </p>
-              )}
             </SideProperty>
 
             {todo.created_at && (

@@ -143,48 +143,13 @@ def _clone_event_on_day(origin: Event, day: date, *, attended: bool) -> Event:
 
 @transaction.atomic
 def expand_new_todo(origin: Todo) -> Todo:
-    """После POST: создать экземпляры от даты якоря на 90 дней вперёд."""
-    if not is_recurring(origin.recurrence):
-        return origin
-    start = todo_day(origin)
-    if start is None:
-        return origin
-    if origin.series_id is None:
-        origin.series_id = uuid4()
-        origin.save(update_fields=["series_id"])
-    horizon_end = start + timedelta(days=HORIZON_DAYS)
-    until = origin.series_until
-    existing = {
-        todo_day(row)
-        for row in Todo.objects.filter(user=origin.user, series_id=origin.series_id)
-    }
-    for day in occurrence_dates(start, origin.recurrence, until, horizon_end):
-        if day in existing:
-            continue
-        _clone_todo_on_day(origin, day, done=origin.status == Status.DONE)
-        existing.add(day)
+    """Повтор задач отключён: не плодит экземпляры (нагрузка на VPS)."""
     return origin
 
 
 @transaction.atomic
 def expand_new_event(origin: Event) -> Event:
-    if not is_recurring(origin.recurrence):
-        return origin
-    start = event_day(origin)
-    if origin.series_id is None:
-        origin.series_id = uuid4()
-        origin.save(update_fields=["series_id"])
-    horizon_end = start + timedelta(days=HORIZON_DAYS)
-    until = origin.series_until
-    existing = {
-        event_day(row)
-        for row in Event.objects.filter(user=origin.user, series_id=origin.series_id)
-    }
-    for day in occurrence_dates(start, origin.recurrence, until, horizon_end):
-        if day in existing:
-            continue
-        _clone_event_on_day(origin, day, attended=False)
-        existing.add(day)
+    """Повтор событий отключён: не плодит экземпляры (нагрузка на VPS)."""
     return origin
 
 
@@ -333,74 +298,85 @@ def _latest_event_template(user_id, series_id) -> Event | None:
     return rows[-1]
 
 
-def extend_open_series(today: date | None = None) -> dict:
-    """Дописать открытые серии до today + 90 дней. Для крона."""
+def collapse_todo_series(today: date | None = None) -> dict:
+    """Одна задача на серию, без повтора. Снимает тысячи копий с SQLite."""
     today = today or timezone.localdate()
-    horizon_end = today + timedelta(days=HORIZON_DAYS)
-    created_todos = 0
-    created_events = 0
-
-    todo_series = (
+    kept = 0
+    deleted = 0
+    pairs = list(
         Todo.objects.exclude(series_id=None)
-        .exclude(recurrence=Recurrence.NEVER)
         .values_list("user_id", "series_id")
         .distinct()
     )
-    for user_id, series_id in todo_series:
-        template = _latest_todo_template(user_id, series_id)
-        if template is None or not is_recurring(template.recurrence):
+    for user_id, series_id in pairs:
+        rows = list(Todo.objects.filter(user_id=user_id, series_id=series_id))
+        if not rows:
             continue
-        start = todo_day(template)
-        if start is None:
-            continue
-        existing = {
-            todo_day(row)
-            for row in Todo.objects.filter(user_id=user_id, series_id=series_id)
-        }
-        nxt = next_occurrence(
-            datetime(start.year, start.month, start.day), template.recurrence
-        )
-        if nxt is None:
-            continue
-        begin = nxt.date()
-        for day in occurrence_dates(
-            begin, template.recurrence, template.series_until, horizon_end
-        ):
-            if day in existing:
-                continue
-            _clone_todo_on_day(template, day, done=False)
-            created_todos += 1
-            existing.add(day)
 
-    event_series = (
+        def sort_key(row: Todo):
+            day = todo_day(row)
+            if day is None:
+                return (2, 0, row.id)
+            if day >= today:
+                return (0, day.toordinal(), row.id)
+            return (1, -day.toordinal(), row.id)
+
+        rows.sort(key=sort_key)
+        keep = rows[0]
+        drop_ids = [row.pk for row in rows if row.pk != keep.pk]
+        if drop_ids:
+            count, _ = Todo.objects.filter(pk__in=drop_ids).delete()
+            deleted += count
+        keep.recurrence = Recurrence.NEVER
+        keep.series_id = None
+        keep.series_until = None
+        keep.save(update_fields=["recurrence", "series_id", "series_until"])
+        kept += 1
+    return {"kept": kept, "deleted": deleted}
+
+
+def collapse_event_series(today: date | None = None) -> dict:
+    """Одно событие на серию, без повтора. Снимает сотни копий с SQLite."""
+    today = today or timezone.localdate()
+    kept = 0
+    deleted = 0
+    pairs = list(
         Event.objects.exclude(series_id=None)
-        .exclude(recurrence=Recurrence.NEVER)
         .values_list("user_id", "series_id")
         .distinct()
     )
-    for user_id, series_id in event_series:
-        template = _latest_event_template(user_id, series_id)
-        if template is None or not is_recurring(template.recurrence):
+    for user_id, series_id in pairs:
+        rows = list(Event.objects.filter(user_id=user_id, series_id=series_id))
+        if not rows:
             continue
-        start = event_day(template)
-        existing = {
-            event_day(row)
-            for row in Event.objects.filter(user_id=user_id, series_id=series_id)
-        }
-        nxt = next_occurrence(template.start_at, template.recurrence)
-        if nxt is None:
-            continue
-        begin = nxt.date()
-        for day in occurrence_dates(
-            begin, template.recurrence, template.series_until, horizon_end
-        ):
-            if day in existing:
-                continue
-            _clone_event_on_day(template, day, attended=False)
-            created_events += 1
-            existing.add(day)
 
-    return {"todos": created_todos, "events": created_events}
+        def sort_key(row: Event):
+            day = event_day(row)
+            if day >= today:
+                return (0, day.toordinal(), row.id)
+            return (1, -day.toordinal(), row.id)
+
+        rows.sort(key=sort_key)
+        keep = rows[0]
+        drop_ids = [row.pk for row in rows if row.pk != keep.pk]
+        if drop_ids:
+            count, _ = Event.objects.filter(pk__in=drop_ids).delete()
+            deleted += count
+        keep.recurrence = Recurrence.NEVER
+        keep.series_id = None
+        keep.series_until = None
+        keep.save(update_fields=["recurrence", "series_id", "series_until"])
+        kept += 1
+    leftover = Event.objects.exclude(recurrence=Recurrence.NEVER).update(
+        recurrence=Recurrence.NEVER,
+        series_until=None,
+    )
+    return {"kept": kept, "deleted": deleted, "cleared": leftover}
+
+
+def extend_open_series(today: date | None = None) -> dict:
+    """Повтор отключён: не дописывает копии задач и событий."""
+    return {"todos": 0, "events": 0}
 
 
 def materialize_existing_todos():

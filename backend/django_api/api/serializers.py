@@ -32,8 +32,6 @@ from todos.series import (
     apply_event_to_future,
     apply_todo_to_all,
     apply_todo_to_future,
-    expand_new_event,
-    expand_new_todo,
     is_recurring,
 )
 from todos.shift_utils import ensure_shift_layers, layer_for_user
@@ -217,10 +215,10 @@ class TodoSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
                 "help_text": "Дедлайн: до какого момента задачу нужно сделать",
             },
             "event_date": {
-                "help_text": "Когда происходит само событие (календарь и повтор)",
+                "help_text": "Когда происходит само событие (календарь)",
             },
             "recurrence": {
-                "help_text": "При создании — шаг серии; экземпляры пишутся как обычные задачи на 90 дней вперёд",
+                "help_text": "Для задач всегда never. Повтор задач отключён.",
             },
             "series_id": {
                 "help_text": "Общий id серии повтора; пусто — разовая задача",
@@ -248,18 +246,8 @@ class TodoSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
             "recurrence",
             getattr(self.instance, "recurrence", Recurrence.NEVER),
         )
-        event_date = attrs.get(
-            "event_date", getattr(self.instance, "event_date", None)
-        )
-        due_date = attrs.get("due_date", getattr(self.instance, "due_date", None))
-        if "event_date" in attrs and attrs["event_date"] is None:
-            event_date = None
-        if "due_date" in attrs and attrs["due_date"] is None:
-            due_date = None
-        if is_recurring(recurrence) and not self.instance and not event_date and not due_date:
-            raise serializers.ValidationError(
-                {"recurrence": "Для повтора укажите дату события или срок."}
-            )
+        if is_recurring(recurrence):
+            attrs["recurrence"] = Recurrence.NEVER
         return attrs
 
     def create(self, validated_data):
@@ -267,13 +255,15 @@ class TodoSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
 
         request = self.context["request"]
         validated_data.pop("series_scope", None)
+        validated_data["recurrence"] = Recurrence.NEVER
         validated_data["user"] = request.user
         self._apply_completed_at(validated_data, previous_status=None)
-        instance = super().create(validated_data)
-        return expand_new_todo(instance)
+        return super().create(validated_data)
 
     def update(self, instance, validated_data):
         scope = validated_data.pop("series_scope", None) or "this"
+        if is_recurring(validated_data.get("recurrence", Recurrence.NEVER)):
+            validated_data["recurrence"] = Recurrence.NEVER
         self._apply_completed_at(validated_data, previous_status=instance.status)
         instance = super().update(instance, validated_data)
         if scope == SERIES_FUTURE:
@@ -689,7 +679,7 @@ class EventSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
             },
             "all_day": {"help_text": "Весь день, без времени", "required": False},
             "recurrence": {
-                "help_text": "При создании — шаг серии; экземпляры пишутся как обычные события на 90 дней вперёд",
+                "help_text": "Для событий всегда never. Повтор событий отключён.",
                 "required": False,
             },
             "attended": {
@@ -728,16 +718,24 @@ class EventSerializer(VisibleTagIdsMixin, serializers.ModelSerializer):
             raise serializers.ValidationError(
                 {"end_at": "Конец не может быть раньше начала."}
             )
+        recurrence = attrs.get(
+            "recurrence",
+            getattr(self.instance, "recurrence", Recurrence.NEVER),
+        )
+        if is_recurring(recurrence):
+            attrs["recurrence"] = Recurrence.NEVER
         return attrs
 
     def create(self, validated_data):
         validated_data.pop("series_scope", None)
+        validated_data["recurrence"] = Recurrence.NEVER
         validated_data["user"] = self.context["request"].user
-        instance = super().create(validated_data)
-        return expand_new_event(instance)
+        return super().create(validated_data)
 
     def update(self, instance, validated_data):
         scope = validated_data.pop("series_scope", None) or "this"
+        if is_recurring(validated_data.get("recurrence", Recurrence.NEVER)):
+            validated_data["recurrence"] = Recurrence.NEVER
         instance = super().update(instance, validated_data)
         if scope == SERIES_FUTURE:
             apply_event_to_future(instance)
