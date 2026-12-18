@@ -14,11 +14,13 @@ export function AppLayout() {
       <AppShellProvider>
         <AppLockProvider>
           <AppLockGate>
-            <div className="min-h-screen bg-app text-app">
+            <div className="flex min-h-dvh flex-col bg-app text-app max-sm:h-dvh max-sm:overflow-hidden">
               <Header />
-              <ErrorBoundary>
-                <Outlet />
-              </ErrorBoundary>
+              <div className="min-h-0 flex-1 max-sm:overflow-y-auto max-sm:overscroll-y-contain">
+                <ErrorBoundary>
+                  <Outlet />
+                </ErrorBoundary>
+              </div>
               <MobileBottomNav />
             </div>
           </AppLockGate>

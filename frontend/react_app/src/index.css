@@ -118,7 +118,11 @@ body {
 html {
   background-color: var(--app-bg);
   background-image: var(--app-bg-gradient);
-  background-attachment: fixed;
+}
+@media (min-width: 640px) {
+  html {
+    background-attachment: fixed;
+  }
 }
 
 body {
@@ -422,11 +426,9 @@ button.entity-tile-fact-btn:focus-visible {
 }
 @media (max-width: 639px) {
   .mobile-bottom-nav {
-    position: fixed;
-    right: 0;
-    bottom: 0;
-    left: 0;
+    position: relative;
     z-index: 30;
+    flex-shrink: 0;
     display: grid;
     grid-template-columns: repeat(4, minmax(0, 1fr));
     align-items: stretch;
@@ -434,8 +436,6 @@ button.entity-tile-fact-btn:focus-visible {
     border-top: 1px solid var(--app-border);
     background: var(--app-bottom-nav-bg);
     padding-bottom: env(safe-area-inset-bottom, 0px);
-    backdrop-filter: blur(8px);
-    -webkit-backdrop-filter: blur(8px);
   }
 }
 .mobile-bottom-nav-tab {

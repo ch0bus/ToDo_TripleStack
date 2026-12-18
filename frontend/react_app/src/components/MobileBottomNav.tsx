@@ -99,12 +99,7 @@ export function MobileBottomNav() {
   const weekTo = day ? `/?day=${encodeURIComponent(day)}` : "/";
 
   return (
-    <>
-      <div
-        className="h-[calc(3.5rem+env(safe-area-inset-bottom,0px))] sm:hidden"
-        aria-hidden
-      />
-      <nav className="mobile-bottom-nav" aria-label="Основное меню">
+    <nav className="mobile-bottom-nav" aria-label="Основное меню">
         <FilterBar variant="nav" menuPlacement="up" />
         {onCalendar ? (
           <Link to={weekTo} className={tabClass(false)}>
@@ -131,7 +126,6 @@ export function MobileBottomNav() {
           hasNote={target.hasNote}
           attachDayToTodo={target.attachDayToTodo}
         />
-      </nav>
-    </>
+    </nav>
   );
 }
