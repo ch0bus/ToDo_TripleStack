@@ -236,9 +236,9 @@ export function DateTimeField({
     setOpen(false);
   }
 
-  const summary = selected
-    ? `${formatDueDateShort(toValue(selected))}, ${formatTimeShort(toValue(selected))}`
-    : emptyLabel;
+  const dateLabel = selected ? formatDueDateShort(toValue(selected)) : "";
+  const timeLabel = selected ? formatTimeShort(toValue(selected)) : "";
+  const summary = selected ? `${dateLabel}, ${timeLabel}` : emptyLabel;
 
   return (
     <div>
@@ -249,14 +249,29 @@ export function DateTimeField({
         aria-haspopup="dialog"
         aria-expanded={open}
         aria-controls={panelId}
+        aria-label={summary}
         onClick={() => setOpen((value) => !value)}
-        className="flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-sm hover:bg-app-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]"
+        className="flex w-full items-start gap-2 rounded-md px-1.5 py-1.5 text-left text-sm hover:bg-app-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] lg:items-center"
       >
-        <span className="text-app-subtle">
+        <span className="mt-0.5 text-app-subtle lg:mt-0">
           <CalendarIcon />
         </span>
-        <span className={"min-w-0 flex-1 truncate " + (selected ? "text-app" : "text-app-subtle")}>
-          {summary}
+        <span
+          className={
+            "min-w-0 flex-1 " + (selected ? "text-app" : "text-app-subtle")
+          }
+        >
+          {selected ? (
+            <span className="flex flex-col leading-5 lg:block lg:truncate">
+              <span className="truncate">{dateLabel}</span>
+              <span className="truncate tabular-nums text-app-muted lg:text-app">
+                <span className="hidden lg:inline">, </span>
+                {timeLabel}
+              </span>
+            </span>
+          ) : (
+            emptyLabel
+          )}
         </span>
       </button>
 
