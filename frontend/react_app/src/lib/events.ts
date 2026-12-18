@@ -13,6 +13,14 @@ export const EVENT_COLOR_PRESETS = [
   "#64748b",
 ] as const;
 
+export function nextEventColor(color: string): string {
+  const normalized = color.toLowerCase();
+  const index = EVENT_COLOR_PRESETS.findIndex(
+    (value) => value.toLowerCase() === normalized,
+  );
+  return EVENT_COLOR_PRESETS[(index + 1) % EVENT_COLOR_PRESETS.length];
+}
+
 export interface CalendarEvent {
   id: number;
   title: string;
@@ -295,6 +303,53 @@ export function uniqueOpenEventsInRange(
       seen.add(id);
       list.push(entry);
     }
+  }
+  return list;
+}
+
+/** События диапазона с флагом посещения; без дат — все. */
+export function eventEntriesInRange(
+  events: CalendarEvent[],
+  rangeFrom?: string | null,
+  rangeTo?: string | null,
+): EventEntry[] {
+  const list: EventEntry[] = [];
+  for (const event of events) {
+    const key = dueDateKey(event.start_at);
+    if (!key) continue;
+    if (rangeFrom && key < rangeFrom) continue;
+    if (rangeTo && key > rangeTo) continue;
+    list.push({
+      event,
+      dateKey: key,
+      occurrenceStartKey: key,
+      virtual: false,
+      attended: isEventOccurrenceAttended(event, key),
+    });
+  }
+  return list;
+}
+
+/** Открытые события (без «Был»); без дат — все. */
+export function openEventEntries(
+  events: CalendarEvent[],
+  rangeFrom?: string | null,
+  rangeTo?: string | null,
+): EventEntry[] {
+  const list: EventEntry[] = [];
+  for (const event of events) {
+    const key = dueDateKey(event.start_at);
+    if (!key) continue;
+    if (isEventOccurrenceAttended(event, key)) continue;
+    if (rangeFrom && key < rangeFrom) continue;
+    if (rangeTo && key > rangeTo) continue;
+    list.push({
+      event,
+      dateKey: key,
+      occurrenceStartKey: key,
+      virtual: false,
+      attended: false,
+    });
   }
   return list;
 }

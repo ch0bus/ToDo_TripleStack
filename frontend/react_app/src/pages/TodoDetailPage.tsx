@@ -10,7 +10,6 @@ function DetailSkeleton() {
   return (
     <div className="overflow-hidden rounded-xl border border-app bg-app-surface">
       <div className="flex animate-pulse">
-        <div className="w-1 shrink-0 bg-app-border" />
         <div className="grid min-w-0 flex-1 lg:grid-cols-[minmax(0,1fr)_18rem]">
           <div className="space-y-4 p-5">
             <div className="flex items-center gap-3">
@@ -90,16 +89,6 @@ export function TodoDetailPage() {
 
   return (
     <div className="mx-auto max-w-5xl px-3 pb-8 pt-2 sm:px-4 sm:pt-6">
-      <nav className="mb-4 flex items-center gap-3">
-        <Link
-          to="/"
-          className="inline-flex items-center gap-1 text-sm text-app-muted transition-colors hover:text-app-accent"
-        >
-          <span aria-hidden>←</span>
-          Входящие
-        </Link>
-      </nav>
-
       {error && (
         <div className="chip-danger mb-4 rounded-lg border px-3 py-2 text-sm">
           {error}

@@ -273,6 +273,18 @@ html[data-theme="dark"] .bg-app-modal {
 .priority-frame-low:hover {
   border-color: var(--priority-frame-low-hover);
 }
+.entity-frame {
+  border-color: color-mix(in srgb, var(--entity-frame-color) 32%, transparent);
+}
+.entity-frame:hover {
+  border-color: color-mix(in srgb, var(--entity-frame-color) 48%, transparent);
+}
+html[data-theme="dark"] .entity-frame {
+  border-color: color-mix(in srgb, var(--entity-frame-color) 38%, transparent);
+}
+html[data-theme="dark"] .entity-frame:hover {
+  border-color: color-mix(in srgb, var(--entity-frame-color) 55%, transparent);
+}
 .entity-tile {
   container-type: inline-size;
 }

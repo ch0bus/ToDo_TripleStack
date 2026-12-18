@@ -52,7 +52,7 @@ import {
   uniqueOpenEventsInRange,
   type CalendarEvent,
 } from "@/lib/events";
-import { archivePath } from "@/lib/archive";
+import { archivePath, openPath } from "@/lib/archive";
 import { locationFrom, newTodoPath } from "@/lib/nav";
 import type { TileWhenMode } from "@/lib/tileWhen";
 import {
@@ -394,7 +394,7 @@ export function HomePage() {
   const weekTodoCount = useMemo(
     () =>
       uniqueSeriesCount(todos, (todo) =>
-        todoInDateRange(todo, weekFrom, weekTo),
+        todo.status !== "done" && todoInDateRange(todo, weekFrom, weekTo),
       ),
     [todos, weekFrom, weekTo],
   );
@@ -402,7 +402,10 @@ export function HomePage() {
     const byDay = groupEventsForRange(events, weekFrom, weekTo);
     const ids = new Set<string>();
     for (const list of byDay.values()) {
-      for (const entry of list) ids.add(seriesKey(entry.event));
+      for (const entry of list) {
+        if (entry.attended) continue;
+        ids.add(seriesKey(entry.event));
+      }
     }
     return ids.size;
   }, [events, weekFrom, weekTo]);
@@ -456,6 +459,10 @@ export function HomePage() {
     inboxScope === "all"
       ? { period: "all" as const, tag }
       : { from: weekFrom, to: weekTo, tag };
+  const openQuery =
+    inboxScope === "all"
+      ? { period: "all" as const, tag, priority, status }
+      : { day: selectedKey, tag, priority, status };
   const notesByDay = useMemo(() => dayNotesMap(weekNotes), [weekNotes]);
   const dayNote = notesByDay.get(selectedKey) ?? null;
 
@@ -529,14 +536,24 @@ export function HomePage() {
     }
   }
 
-  function handleEventUpdated(updated: CalendarEvent) {
+  async function handleEventUpdated(updated: CalendarEvent) {
     setEvents((prev) =>
       prev.map((item) => (item.id === updated.id ? updated : item)),
     );
+    try {
+      applyInbox(await fetchDashboard());
+    } catch {
+      /* ignore */
+    }
   }
 
-  function handleEventDeleted(id: number) {
+  async function handleEventDeleted(id: number) {
     setEvents((prev) => prev.filter((item) => item.id !== id));
+    try {
+      applyInbox(await fetchDashboard());
+    } catch {
+      /* ignore */
+    }
   }
 
   function handleNoteChanged(note: DayNote | null) {
@@ -592,7 +609,6 @@ export function HomePage() {
             <LoadingBar active={refreshing} />
           </div>
           <div className="hidden min-w-0 w-full items-center gap-2 sm:flex">
-            <FilterBar />
             <CreateAddMenu
               className="min-w-0 flex-1"
               day={selectedKey}
@@ -603,13 +619,24 @@ export function HomePage() {
           </div>
 
           <div className="flex min-w-0 flex-wrap items-center justify-between gap-2">
-            <p
-              className="text-sm text-app-muted"
-              title={`Задачи за неделю ${weekTodoCount}, всего ${todoTotal}. События за неделю ${weekEventCount}, всего ${eventTotal}.`}
-            >
-              Задачи {weekTodoCount}/{todoTotal}
+            <p className="text-sm text-app-muted">
+              <Link
+                to={openPath("todos", openQuery)}
+                state={archiveLinkState}
+                className="text-app-accent hover:underline"
+                title={`Задачи за неделю ${weekTodoCount}, всего ${todoTotal}`}
+              >
+                Задачи {weekTodoCount}/{todoTotal}
+              </Link>
               <span className="text-app-subtle"> · </span>
-              События {weekEventCount}/{eventTotal}
+              <Link
+                to={openPath("events", openQuery)}
+                state={archiveLinkState}
+                className="text-app-accent hover:underline"
+                title={`События за неделю ${weekEventCount}, всего ${eventTotal}`}
+              >
+                События {weekEventCount}/{eventTotal}
+              </Link>
             </p>
             <InboxScopeSwitch scope={inboxScope} onChange={setInboxScope} />
           </div>
@@ -747,6 +774,7 @@ export function HomePage() {
                 action={
                   <div className="flex shrink-0 items-center gap-2">
                     <StatusFilter />
+                    <FilterBar className="hidden sm:block" />
                     <SortBar defaultSort="new" />
                   </div>
                 }

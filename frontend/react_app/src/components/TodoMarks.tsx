@@ -1,8 +1,20 @@
-import { TODO_STATUSES, getStatusLabel, type TodoStatus } from "@/lib/labels";
+import {
+  TODO_PRIORITIES,
+  TODO_STATUSES,
+  getPriorityLabel,
+  getStatusLabel,
+  type TodoPriority,
+  type TodoStatus,
+} from "@/lib/labels";
 
 export function nextStatus(status: string): TodoStatus {
   const i = TODO_STATUSES.indexOf(status as TodoStatus);
   return TODO_STATUSES[i < 0 ? 0 : (i + 1) % TODO_STATUSES.length];
+}
+
+export function nextPriority(priority: string): TodoPriority {
+  const i = TODO_PRIORITIES.indexOf(priority as TodoPriority);
+  return TODO_PRIORITIES[i < 0 ? 0 : (i + 1) % TODO_PRIORITIES.length];
 }
 
 export function StatusCycleIcon({
@@ -115,5 +127,45 @@ export function StatusCycleButton({
     >
       <StatusCycleIcon status={status} className={iconClassName} />
     </button>
+  );
+}
+
+export function TodoStatusPriorityRow({
+  status,
+  priority,
+  disabled,
+  onStatus,
+  onPriority,
+}: {
+  status: string;
+  priority: string;
+  disabled?: boolean;
+  onStatus: () => void;
+  onPriority: () => void;
+}) {
+  const upcomingStatus = nextStatus(status);
+  const upcomingPriority = nextPriority(priority);
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-2 lg:hidden">
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onStatus}
+        className="group/status flex min-w-0 items-center gap-2 rounded-md py-1 text-left text-sm text-app hover:bg-app-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] disabled:opacity-40"
+        aria-label={`Статус: ${getStatusLabel(status)}. Сменить на «${getStatusLabel(upcomingStatus)}»`}
+      >
+        <StatusCycleIcon status={status} className="h-5 w-5 shrink-0" />
+        <span className="truncate">{getStatusLabel(status)}</span>
+      </button>
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onPriority}
+        className="shrink-0 rounded-md py-1 text-sm font-medium text-app hover:bg-app-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] disabled:opacity-40"
+        aria-label={`Приоритет: ${getPriorityLabel(priority)}. Сменить на «${getPriorityLabel(upcomingPriority)}»`}
+      >
+        {getPriorityLabel(priority)}
+      </button>
+    </div>
   );
 }

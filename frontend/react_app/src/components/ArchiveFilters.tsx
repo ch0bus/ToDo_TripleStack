@@ -113,6 +113,108 @@ export function ArchiveTodoStatusFilter() {
   );
 }
 
+export function OpenTodoStatusFilter() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const status = searchParams.get("status") ?? "";
+  const overdue = searchParams.get("overdue") ?? "";
+
+  function setStatus(next: string, nextOverdue = "") {
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        if (next) params.set("status", next);
+        else params.delete("status");
+        if (nextOverdue) params.set("overdue", nextOverdue);
+        else params.delete("overdue");
+        params.delete("page");
+        return params;
+      },
+      { replace: true },
+    );
+  }
+
+  return (
+    <div className="flex flex-wrap gap-1" role="group" aria-label="Статус">
+      <ChoiceChip
+        selected={!status && !overdue}
+        onClick={() => setStatus("")}
+      >
+        Открытые
+      </ChoiceChip>
+      <ChoiceChip
+        selected={status === "todo" && !overdue}
+        onClick={() => setStatus(status === "todo" && !overdue ? "" : "todo")}
+      >
+        К выполнению
+      </ChoiceChip>
+      <ChoiceChip
+        selected={status === "in_progress"}
+        onClick={() =>
+          setStatus(status === "in_progress" ? "" : "in_progress")
+        }
+      >
+        В работе
+      </ChoiceChip>
+      <ChoiceChip
+        selected={overdue === "1"}
+        onClick={() => setStatus("", overdue === "1" ? "" : "1")}
+      >
+        Просрочено
+      </ChoiceChip>
+      <ChoiceChip
+        selected={status === "done"}
+        onClick={() => setStatus(status === "done" ? "" : "done")}
+      >
+        Готово
+      </ChoiceChip>
+      <ChoiceChip
+        selected={status === "all"}
+        onClick={() => setStatus(status === "all" ? "" : "all")}
+      >
+        Все
+      </ChoiceChip>
+    </div>
+  );
+}
+
+export function OpenEventAttnFilter() {
+  const [searchParams, setSearchParams] = useSearchParams();
+  const attn = searchParams.get("eattn") ?? "";
+
+  return (
+    <div className="flex flex-wrap gap-1" role="group" aria-label="Отметка">
+      <ChoiceChip
+        selected={!attn || attn === "open"}
+        onClick={() => setParam(setSearchParams, "eattn", "")}
+      >
+        Не отмечены
+      </ChoiceChip>
+      <ChoiceChip
+        selected={attn === "attended"}
+        onClick={() =>
+          setParam(setSearchParams, "eattn", attn === "attended" ? "" : "attended")
+        }
+      >
+        Были
+      </ChoiceChip>
+      <ChoiceChip
+        selected={attn === "missed"}
+        onClick={() =>
+          setParam(setSearchParams, "eattn", attn === "missed" ? "" : "missed")
+        }
+      >
+        Пропущено
+      </ChoiceChip>
+      <ChoiceChip
+        selected={attn === "all"}
+        onClick={() => setParam(setSearchParams, "eattn", attn === "all" ? "" : "all")}
+      >
+        Все
+      </ChoiceChip>
+    </div>
+  );
+}
+
 export function ArchiveEventStatusFilter() {
   const [searchParams, setSearchParams] = useSearchParams();
   const attn = searchParams.get("eattn") ?? "";

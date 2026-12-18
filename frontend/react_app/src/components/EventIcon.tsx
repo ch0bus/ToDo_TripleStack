@@ -1,3 +1,54 @@
+export function EventAttendanceColorRow({
+  color,
+  attended = false,
+  canToggleAttendance = false,
+  disabled,
+  onAttendance,
+  onColor,
+}: {
+  color: string;
+  attended?: boolean;
+  canToggleAttendance?: boolean;
+  disabled?: boolean;
+  onAttendance?: () => void;
+  onColor: () => void;
+}) {
+  return (
+    <div className="flex items-center justify-between gap-3 px-4 py-2 lg:hidden">
+      {canToggleAttendance ? (
+        <button
+          type="button"
+          disabled={disabled}
+          onClick={onAttendance}
+          className="flex min-w-0 items-center gap-2 rounded-md py-1 text-left text-sm text-app hover:bg-app-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] disabled:opacity-40"
+          aria-label={attended ? "Снять отметку посещения" : "Отметить посещение"}
+          aria-pressed={attended}
+        >
+          <EventIcon className="h-5 w-5 shrink-0" color={color} attended={attended} />
+          <span className="truncate">{attended ? "Были" : "Не отмечено"}</span>
+        </button>
+      ) : (
+        <div className="flex min-w-0 items-center gap-2 py-1 text-sm text-app">
+          <EventIcon className="h-5 w-5 shrink-0" color={color} />
+          <span className="truncate">Событие</span>
+        </div>
+      )}
+      <button
+        type="button"
+        disabled={disabled}
+        onClick={onColor}
+        className="shrink-0 rounded-md p-1 hover:bg-app-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] disabled:opacity-40"
+        aria-label={`Цвет ${color}. Сменить`}
+      >
+        <span
+          className="block h-5 w-5 rounded-full border border-app"
+          style={{ backgroundColor: color }}
+        />
+      </button>
+    </div>
+  );
+}
+
 export function EventIcon({
   color,
   attended = false,

@@ -1,20 +1,38 @@
 import { useEffect, useState } from "react";
 import { Link, useLocation, useNavigate, useParams, useSearchParams } from "react-router-dom";
 
-import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EventForm } from "@/components/EventForm";
-import { EventIcon } from "@/components/EventIcon";
 import { useToast } from "@/contexts/ToastContext";
 import { apiFetch } from "@/lib/api";
 import { defaultDueAtDay, dueDateKey, parseDateKey, toDateKey } from "@/lib/calendar";
-import {
-  isEventOccurrenceAttended,
-  type CalendarEvent,
-} from "@/lib/events";
+import type { CalendarEvent } from "@/lib/events";
 import { backFromState, backLabel } from "@/lib/nav";
-import { isRecurring } from "@/lib/recurrence";
-import { btnDangerGhost } from "@/lib/uiClasses";
-import { formatDateCompact, toDatetimeLocalValue } from "@/lib/utils";
+import type { TagOption } from "@/lib/tags";
+import { toDatetimeLocalValue } from "@/lib/utils";
+
+function DetailSkeleton() {
+  return (
+    <div className="overflow-hidden rounded-xl border border-app bg-app-surface">
+      <div className="flex animate-pulse">
+        <div className="grid min-w-0 flex-1 lg:grid-cols-[minmax(0,1fr)_18rem]">
+          <div className="space-y-4 p-5">
+            <div className="flex items-center gap-3">
+              <div className="h-6 w-6 rounded-full bg-app-border" />
+              <div className="h-7 flex-1 rounded bg-app-border" />
+            </div>
+            <div className="h-24 rounded-lg bg-app-surface-muted" />
+          </div>
+          <div className="space-y-4 border-t border-app p-5 lg:border-l lg:border-t-0">
+            <div className="h-4 w-16 rounded bg-app-border" />
+            <div className="h-8 rounded bg-app-border" />
+            <div className="h-4 w-20 rounded bg-app-border" />
+            <div className="h-20 rounded bg-app-border" />
+          </div>
+        </div>
+      </div>
+    </div>
+  );
+}
 
 export function EventFormPage() {
   const { eventId } = useParams();
@@ -30,12 +48,9 @@ export function EventFormPage() {
   const defaultStart = toDatetimeLocalValue(defaultDueAtDay(day).toISOString());
 
   const [event, setEvent] = useState<CalendarEvent | null>(null);
+  const [tags, setTags] = useState<TagOption[]>([]);
   const [loading, setLoading] = useState(editing);
   const [error, setError] = useState("");
-  const [confirmOpen, setConfirmOpen] = useState(false);
-  const [confirmFuture, setConfirmFuture] = useState(false);
-  const [confirmAll, setConfirmAll] = useState(false);
-  const [busy, setBusy] = useState(false);
 
   const occurrenceKey = editing
     ? queryDay
@@ -44,13 +59,14 @@ export function EventFormPage() {
         ? dueDateKey(event.start_at)
         : null
     : null;
-  const attended =
-    !!event &&
-    !!occurrenceKey &&
-    isEventOccurrenceAttended(event, occurrenceKey);
-  const occurrenceLabel = occurrenceKey
-    ? formatDateCompact(parseDateKey(occurrenceKey) ?? occurrenceKey)
-    : "";
+
+  useEffect(() => {
+    async function loadTags() {
+      const res = await apiFetch("/tags/");
+      if (res.ok) setTags((await res.json()) as TagOption[]);
+    }
+    void loadTags();
+  }, []);
 
   useEffect(() => {
     if (!editing) return;
@@ -64,6 +80,7 @@ export function EventFormPage() {
       } catch (e) {
         console.error(e);
         setError("Не удалось загрузить событие");
+        pushToast("Не удалось загрузить событие", "error");
       } finally {
         setLoading(false);
       }
@@ -71,66 +88,8 @@ export function EventFormPage() {
     void load();
   }, [editing, id]);
 
-  async function toggleAttendance() {
-    if (!id || !event || !occurrenceKey) return;
-    const next = !attended;
-    try {
-      setBusy(true);
-      const res = await apiFetch(`/events/${id}/attendance/`, {
-        method: "PUT",
-        body: JSON.stringify({
-          occurrence_date: occurrenceKey,
-          attended: next,
-        }),
-      });
-      if (!res.ok) throw new Error("attendance failed");
-      setEvent((await res.json()) as CalendarEvent);
-    } catch (e) {
-      console.error(e);
-      pushToast("Не удалось отметить посещение", "error");
-    } finally {
-      setBusy(false);
-    }
-  }
-
-  async function remove(scope: "this" | "future" | "all" = "this") {
-    if (!id) return;
-    try {
-      setBusy(true);
-      const qs = scope === "this" ? "" : `?series_scope=${scope}`;
-      const res = await apiFetch(`/events/${id}/${qs}`, { method: "DELETE" });
-      if (!res.ok && res.status !== 204) throw new Error("delete failed");
-      pushToast(
-        scope === "all"
-          ? "Серия удалена"
-          : scope === "future"
-            ? "Будущие дни серии удалены"
-            : "Событие удалено",
-        "success",
-      );
-      navigate(backTo);
-    } catch (e) {
-      console.error(e);
-      pushToast("Не удалось удалить событие", "error");
-      setBusy(false);
-      setConfirmOpen(false);
-      setConfirmFuture(false);
-      setConfirmAll(false);
-    }
-  }
-
   return (
     <div className="mx-auto max-w-5xl px-3 pb-8 pt-2 sm:px-4 sm:pt-6">
-      <nav className="mb-4 flex items-center gap-3">
-        <Link
-          to={backTo}
-          className="inline-flex items-center gap-1 text-sm text-app-muted transition-colors hover:text-app-accent"
-        >
-          <span aria-hidden>←</span>
-          {backLabel(backTo)}
-        </Link>
-      </nav>
-
       {error && (
         <div className="chip-danger mb-4 rounded-lg border px-3 py-2 text-sm">
           {error}
@@ -138,140 +97,50 @@ export function EventFormPage() {
       )}
 
       {loading ? (
-        <div className="overflow-hidden rounded-xl border border-app bg-app-surface">
-          <div className="animate-pulse space-y-3 px-4 py-4 sm:px-5 sm:py-5" aria-hidden>
-            <div className="h-7 w-2/3 rounded bg-app-border" />
-            <div className="h-24 rounded-lg bg-app-surface-muted" />
-          </div>
-        </div>
-      ) : editing && !event ? null : (
-        <div className="overflow-hidden rounded-xl border border-app bg-app-surface">
-          <div className="min-w-0 px-4 py-4 sm:px-5 sm:py-5">
-            <h1 className="mb-4 flex items-center gap-2 text-xl font-semibold text-app sm:text-2xl">
-              {editing && event && occurrenceKey ? (
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => void toggleAttendance()}
-                  className="rounded-md p-0.5 hover:bg-app-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] disabled:opacity-40"
-                  aria-label={
-                    attended ? "Снять отметку посещения" : "Отметить посещение"
-                  }
-                  aria-pressed={attended}
-                >
-                  <EventIcon
-                    className="h-6 w-6 shrink-0"
-                    color={event.color}
-                    attended={attended}
-                  />
-                </button>
-              ) : (
-                <EventIcon
-                  className="h-5 w-5 shrink-0"
-                  color={event?.color}
-                />
-              )}
-              {editing ? "Событие" : "Новое событие"}
-            </h1>
-            <EventForm
-              key={event?.id ?? "new"}
-              event={event}
-              defaultStart={defaultStart}
-              onSaved={(saved) => {
-                if (editing) {
-                  setEvent(saved);
-                  return;
-                }
-                navigate(backTo, { replace: true });
-              }}
-            />
-            {editing && event && occurrenceKey ? (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => void toggleAttendance()}
-                className="mt-4 flex w-full items-center gap-2 rounded-md px-1.5 py-1.5 text-left text-sm text-app hover:bg-app-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] disabled:opacity-40"
-                aria-pressed={attended}
-              >
-                <EventIcon
-                  className="h-5 w-5 shrink-0"
-                  color={event.color}
-                  attended={attended}
-                />
-                <span>
-                  {attended ? "Были" : "Не отмечено"}
-                  {isRecurring(event.recurrence) && occurrenceLabel
-                    ? ` · ${occurrenceLabel}`
-                    : ""}
-                </span>
-              </button>
-            ) : null}
-            {editing && event && (
-              <button
-                type="button"
-                disabled={busy}
-                onClick={() => setConfirmOpen(true)}
-                className={btnDangerGhost + " mt-2"}
-              >
-                Удалить
-              </button>
-            )}
-            {editing && event?.series_id ? (
-              <>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => setConfirmFuture(true)}
-                  className={btnDangerGhost + " mt-1"}
-                >
-                  Удалить будущие
-                </button>
-                <button
-                  type="button"
-                  disabled={busy}
-                  onClick={() => setConfirmAll(true)}
-                  className={btnDangerGhost + " mt-1"}
-                >
-                  Удалить все
-                </button>
-              </>
-            ) : null}
-          </div>
-        </div>
+        <>
+          <nav className="mb-4 flex items-center gap-3">
+            <Link
+              to={backTo}
+              className="inline-flex items-center gap-1 text-sm text-app-muted transition-colors hover:text-app-accent"
+            >
+              <span aria-hidden>←</span>
+              {backLabel(backTo)}
+            </Link>
+          </nav>
+          <DetailSkeleton />
+        </>
+      ) : editing && !event ? (
+        <nav className="mb-4 flex items-center gap-3">
+          <Link
+            to={backTo}
+            className="inline-flex items-center gap-1 text-sm text-app-muted transition-colors hover:text-app-accent"
+          >
+            <span aria-hidden>←</span>
+            {backLabel(backTo)}
+          </Link>
+        </nav>
+      ) : (
+        <EventForm
+          key={event?.id ?? "new"}
+          event={event}
+          tags={tags}
+          defaultStart={defaultStart}
+          occurrenceKey={occurrenceKey}
+          backTo={backTo}
+          backLabel={backLabel(backTo)}
+          onSaved={(saved) => {
+            if (editing) {
+              setEvent(saved);
+              return;
+            }
+            navigate(`/events/${saved.id}`, {
+              replace: true,
+              state: { from: backTo },
+            });
+          }}
+          onDeleted={() => navigate(backTo, { replace: true })}
+        />
       )}
-
-      <ConfirmDialog
-        open={confirmOpen}
-        title="Удалить событие?"
-        message={event ? `«${event.title}» будет удалено.` : "Событие будет удалено."}
-        loading={busy}
-        onConfirm={() => void remove("this")}
-        onCancel={() => setConfirmOpen(false)}
-      />
-      <ConfirmDialog
-        open={confirmFuture}
-        title="Удалить будущие дни?"
-        message={
-          event
-            ? `«${event.title}» и все более поздние дни этой серии будут удалены.`
-            : "Будущие дни серии будут удалены."
-        }
-        loading={busy}
-        onConfirm={() => void remove("future")}
-        onCancel={() => setConfirmFuture(false)}
-      />
-      <ConfirmDialog
-        open={confirmAll}
-        title="Удалить всю серию?"
-        message={
-          event
-            ? `«${event.title}» и все дни этой серии в периоде повтора будут удалены.`
-            : "Вся серия будет удалена."
-        }
-        loading={busy}
-        onConfirm={() => void remove("all")}
-        onCancel={() => setConfirmAll(false)}
-      />
     </div>
   );
 }

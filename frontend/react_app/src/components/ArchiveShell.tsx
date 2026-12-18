@@ -1,15 +1,19 @@
-import type { ReactNode } from "react";
+import { useState, type ReactNode } from "react";
 import { Link, useSearchParams } from "react-router-dom";
 
 import { ArchiveSearch } from "@/components/ArchiveFilters";
+import { DayPicker } from "@/components/DayPicker";
 import { ChoiceChip } from "@/components/FormFields";
 import { LoadingBar } from "@/components/LoadingBar";
+import { RangePeriodDialog } from "@/components/RangePeriodDialog";
 import {
   archivePeriodLabel,
   resolveArchiveRange,
   type ArchiveKind,
   type ArchivePeriod,
+  type ListCollection,
 } from "@/lib/archive";
+import { addDays, addMonths, parseDateKey, toDateKey } from "@/lib/calendar";
 import { backLabel } from "@/lib/nav";
 
 const PERIODS: { value: Exclude<ArchivePeriod, "custom">; label: string }[] = [
@@ -18,8 +22,23 @@ const PERIODS: { value: Exclude<ArchivePeriod, "custom">; label: string }[] = [
   { value: "all", label: "Всё" },
 ];
 
+const TABS: Record<
+  ListCollection,
+  { kind: ArchiveKind; to: string; label: string }[]
+> = {
+  archive: [
+    { kind: "todos", to: "/archive/todos", label: "Завершённые задачи" },
+    { kind: "events", to: "/archive/events", label: "Отмеченные события" },
+  ],
+  open: [
+    { kind: "todos", to: "/open/todos", label: "Задачи" },
+    { kind: "events", to: "/open/events", label: "События" },
+  ],
+};
+
 export function ArchiveShell({
   kind,
+  collection = "archive",
   title,
   backTo,
   loading,
@@ -30,6 +49,7 @@ export function ArchiveShell({
   children,
 }: {
   kind: ArchiveKind;
+  collection?: ListCollection;
   title: string;
   backTo: string;
   loading?: boolean;
@@ -40,9 +60,17 @@ export function ArchiveShell({
   children: ReactNode;
 }) {
   const [searchParams, setSearchParams] = useSearchParams();
+  const [rangeOpen, setRangeOpen] = useState(false);
   const range = resolveArchiveRange(searchParams);
   const qs = searchParams.toString();
   const suffix = qs ? `?${qs}` : "";
+  const tabs = TABS[collection];
+  const periodLabel = archivePeriodLabel(
+    range.period,
+    range.from,
+    range.to,
+    range.day,
+  );
 
   function setPeriod(next: Exclude<ArchivePeriod, "custom">) {
     setSearchParams(
@@ -57,6 +85,58 @@ export function ArchiveShell({
       },
       { replace: true },
     );
+  }
+
+  function setDay(next: Date) {
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        params.delete("from");
+        params.delete("to");
+        const key = toDateKey(next);
+        const today = toDateKey(new Date());
+        if (key === today) params.delete("day");
+        else params.set("day", key);
+        params.delete("page");
+        return params;
+      },
+      { replace: true },
+    );
+  }
+
+  function setCustomRange(from: string, to: string) {
+    setSearchParams(
+      (prev) => {
+        const params = new URLSearchParams(prev);
+        params.set("from", from);
+        params.set("to", to);
+        params.delete("period");
+        params.delete("day");
+        params.delete("page");
+        return params;
+      },
+      { replace: true },
+    );
+  }
+
+  function shift(delta: number) {
+    if (range.period === "custom" && range.from && range.to) {
+      const start = parseDateKey(range.from);
+      const end = parseDateKey(range.to);
+      if (!start || !end) return;
+      const span =
+        Math.round((end.getTime() - start.getTime()) / 86_400_000) + 1;
+      setCustomRange(
+        toDateKey(addDays(start, delta * span)),
+        toDateKey(addDays(end, delta * span)),
+      );
+      return;
+    }
+    if (range.period === "month") {
+      setDay(addMonths(range.day, delta));
+      return;
+    }
+    setDay(addDays(range.day, delta * 7));
   }
 
   return (
@@ -74,35 +154,63 @@ export function ArchiveShell({
 
         <div>
           <div className="mb-3 flex flex-wrap items-center gap-1">
-            <Link
-              to={`/archive/todos${suffix}`}
-              state={{ from: backTo }}
-              className={
-                "rounded-md px-2 py-1.5 text-sm " +
-                (kind === "todos"
-                  ? "bg-app-surface-muted font-medium text-app"
-                  : "text-app-subtle hover:bg-app-surface-muted hover:text-app")
-              }
-            >
-              Завершённые задачи
-            </Link>
-            <Link
-              to={`/archive/events${suffix}`}
-              state={{ from: backTo }}
-              className={
-                "rounded-md px-2 py-1.5 text-sm " +
-                (kind === "events"
-                  ? "bg-app-surface-muted font-medium text-app"
-                  : "text-app-subtle hover:bg-app-surface-muted hover:text-app")
-              }
-            >
-              Отмеченные события
-            </Link>
+            {tabs.map((tab) => (
+              <Link
+                key={tab.kind}
+                to={`${tab.to}${suffix}`}
+                state={{ from: backTo }}
+                className={
+                  "rounded-md px-2 py-1.5 text-sm " +
+                  (kind === tab.kind
+                    ? "bg-app-surface-muted font-medium text-app"
+                    : "text-app-subtle hover:bg-app-surface-muted hover:text-app")
+                }
+              >
+                {tab.label}
+              </Link>
+            ))}
           </div>
           <h1 className="text-2xl font-semibold">{title}</h1>
-          <p className="mt-1 text-sm text-app-subtle">
-            {archivePeriodLabel(range.period, range.from, range.to)}
-          </p>
+          <div className="mt-2 flex items-center gap-1">
+            {range.period !== "all" ? (
+              <button
+                type="button"
+                aria-label={
+                  range.period === "month"
+                    ? "Предыдущий месяц"
+                    : range.period === "custom"
+                      ? "Предыдущий период"
+                      : "Предыдущая неделя"
+                }
+                onClick={() => shift(-1)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-app-muted hover:bg-app-surface-muted hover:text-app"
+              >
+                ‹
+              </button>
+            ) : null}
+            <DayPicker
+              value={range.day}
+              label={periodLabel}
+              onChange={setDay}
+              onPickRange={() => setRangeOpen(true)}
+            />
+            {range.period !== "all" ? (
+              <button
+                type="button"
+                aria-label={
+                  range.period === "month"
+                    ? "Следующий месяц"
+                    : range.period === "custom"
+                      ? "Следующий период"
+                      : "Следующая неделя"
+                }
+                onClick={() => shift(1)}
+                className="flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-app-muted hover:bg-app-surface-muted hover:text-app"
+              >
+                ›
+              </button>
+            ) : null}
+          </div>
           <div className="mt-3 flex flex-wrap gap-1" role="group" aria-label="Период">
             {PERIODS.map((option) => (
               <ChoiceChip
@@ -113,7 +221,23 @@ export function ArchiveShell({
                 {option.label}
               </ChoiceChip>
             ))}
+            <ChoiceChip
+              selected={range.period === "custom"}
+              onClick={() => setRangeOpen(true)}
+            >
+              Период
+            </ChoiceChip>
           </div>
+          <RangePeriodDialog
+            open={rangeOpen}
+            from={range.from}
+            to={range.to}
+            onCancel={() => setRangeOpen(false)}
+            onApply={(from, to) => {
+              setCustomRange(from, to);
+              setRangeOpen(false);
+            }}
+          />
           {extra}
           <div className="mt-3">
             <ArchiveSearch />

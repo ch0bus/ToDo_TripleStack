@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { Link, useLocation, useNavigate, useSearchParams } from "react-router-dom";
+import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { TodoForm } from "@/components/TodoForm";
 import { apiFetch } from "@/lib/api";
@@ -30,34 +30,20 @@ export function TodoCreatePage() {
 
   return (
     <div className="mx-auto max-w-5xl px-3 pb-8 pt-2 sm:px-4 sm:pt-6">
-      <nav className="mb-4 flex items-center gap-3">
-        <Link
-          to={backTo}
-          className="inline-flex items-center gap-1 text-sm text-app-muted transition-colors hover:text-app-accent"
-        >
-          <span aria-hidden>←</span>
-          {backLabel(backTo)}
-        </Link>
-      </nav>
-      <div className="overflow-hidden rounded-xl border border-app bg-app-surface">
-        <div className="min-w-0 px-4 py-4 sm:px-5 sm:py-5">
-          <h1 className="mb-4 text-xl font-semibold text-app sm:text-2xl">
-            Новая задача
-          </h1>
-          <TodoForm
-            tags={tags}
-            defaultEventDate={defaultEventDate}
-            onCreated={(todo) => {
-              const id = (todo as { id?: number }).id;
-              if (id) {
-                navigate(`/todos/${id}`, { replace: true, state: { from: backTo } });
-                return;
-              }
-              navigate(backTo, { replace: true });
-            }}
-          />
-        </div>
-      </div>
+      <TodoForm
+        tags={tags}
+        defaultEventDate={defaultEventDate}
+        backTo={backTo}
+        backLabel={backLabel(backTo)}
+        onCreated={(todo) => {
+          const id = (todo as { id?: number }).id;
+          if (id) {
+            navigate(`/todos/${id}`, { replace: true, state: { from: backTo } });
+            return;
+          }
+          navigate(backTo, { replace: true });
+        }}
+      />
     </div>
   );
 }

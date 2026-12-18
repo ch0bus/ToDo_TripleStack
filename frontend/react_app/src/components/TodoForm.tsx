@@ -1,22 +1,33 @@
 import { useState, type FormEvent } from "react";
-import { Link } from "react-router-dom";
 
 import { DateTimeField } from "@/components/DateTimeField";
-import { ChoiceChip, PropertyField } from "@/components/FormFields";
-import { PriorityMark, StatusCycleIcon } from "@/components/TodoMarks";
+import {
+  EntityDescriptionField,
+  EntityPageNav,
+  EntitySheet,
+  EntitySheetActions,
+  EntitySheetHeader,
+  EntitySheetMain,
+  entityTitleClass,
+} from "@/components/EntitySheet";
+import { PropertyField } from "@/components/FormFields";
+import { TagPicker } from "@/components/TagPicker";
+import {
+  StatusCycleButton,
+  StatusCycleIcon,
+  TodoStatusPriorityRow,
+  nextPriority,
+  nextStatus,
+} from "@/components/TodoMarks";
 import { useToast } from "@/contexts/ToastContext";
 import { apiFetch } from "@/lib/api";
-import {
-  TODO_PRIORITIES,
-  TODO_STATUSES,
-  getPriorityLabel,
-  getStatusLabel,
-} from "@/lib/labels";
-import { useHiddenSystemTags, visibleTagOptions, type TagOption } from "@/lib/tags";
+import { TODO_PRIORITIES, getPriorityLabel, getStatusLabel } from "@/lib/labels";
+import type { TagOption } from "@/lib/tags";
 import { btnPrimary } from "@/lib/uiClasses";
 import {
   formatDueCountdown,
   getCalendarDayDiff,
+  getPriorityBorderClass,
   isOverdue,
 } from "@/lib/utils";
 
@@ -25,6 +36,8 @@ interface TodoFormProps {
   onCreated?: (todo: unknown) => void;
   defaultEventDate?: string;
   defaultDueDate?: string;
+  backTo?: string;
+  backLabel?: string;
 }
 
 export function TodoForm({
@@ -32,9 +45,10 @@ export function TodoForm({
   onCreated,
   defaultEventDate = "",
   defaultDueDate = "",
+  backTo = "/",
+  backLabel = "Входящие",
 }: TodoFormProps) {
   const { pushToast } = useToast();
-  const { hidden } = useHiddenSystemTags();
   const [title, setTitle] = useState("");
   const [description, setDescription] = useState("");
   const [priority, setPriority] = useState("low");
@@ -50,12 +64,6 @@ export function TodoForm({
   const dueSoon =
     !!dueIso && !overdue && status !== "done" && getCalendarDayDiff(dueIso) === 0;
   const dueLabel = dueIso ? formatDueCountdown(dueIso, status) : null;
-
-  function toggleTag(id: number) {
-    setTagIds((prev) =>
-      prev.includes(id) ? prev.filter((t) => t !== id) : [...prev, id],
-    );
-  }
 
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
@@ -94,17 +102,8 @@ export function TodoForm({
       const created = await res.json();
       onCreated?.(created);
       pushToast("Задача создана", "success");
-
-      setTitle("");
-      setDescription("");
-      setEventDate("");
-      setDueDate("");
-      setPriority("low");
-      setStatus("todo");
-      setRecurrence("never");
-      setTagIds([]);
-    } catch (e) {
-      console.error(e);
+    } catch (err) {
+      console.error(err);
       setError("Не удалось создать задачу");
       pushToast("Не удалось создать задачу", "error");
     } finally {
@@ -112,138 +111,167 @@ export function TodoForm({
     }
   }
 
-  const allTags = visibleTagOptions(tags, hidden);
-
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
-      {error && (
-        <div className="chip-danger rounded-md border px-3 py-2 text-xs">
-          {error}
-        </div>
-      )}
-
-      <div>
-        <label htmlFor="new-todo-title-input" className="sr-only">
-          Название задачи
-        </label>
-        <input
-          id="new-todo-title-input"
-          type="text"
-          value={title}
-          onChange={(e) => setTitle(e.target.value)}
-          className="w-full border-0 bg-transparent px-0 py-0 text-lg font-semibold text-app placeholder:text-app-subtle focus:ring-0 focus:outline-none"
-          placeholder="Название задачи"
-          required
+    <EntitySheet
+      onSubmit={handleSubmit}
+      borderClass={getPriorityBorderClass(priority)}
+      toolbar={
+        <EntityPageNav
+          backTo={backTo}
+          backLabel={backLabel}
+          saveDisabled={loading || !title.trim()}
+          saveBusy={loading}
+          saveLabel="Создать задачу"
         />
-      </div>
-
-      <PropertyField
-        label="Статус"
-        mark={<StatusCycleIcon status={status} className="h-4 w-4" />}
-      >
-        <div className="flex flex-wrap gap-1">
-          {TODO_STATUSES.map((value) => (
-            <ChoiceChip
-              key={value}
-              selected={value === status}
-              onClick={() => setStatus(value)}
-            >
-              {getStatusLabel(value)}
-            </ChoiceChip>
-          ))}
-        </div>
-      </PropertyField>
-
-      {allTags.length > 0 ? (
-        <PropertyField label="Теги">
-          <div className="flex flex-wrap gap-1">
-            {allTags.map((tag) => (
-              <ChoiceChip
-                key={tag.id}
-                selected={tagIds.includes(tag.id)}
-                onClick={() => toggleTag(tag.id)}
-              >
-                #{tag.tag_name}
-              </ChoiceChip>
-            ))}
-          </div>
-        </PropertyField>
-      ) : (
-        <p className="text-xs text-app-subtle">
-          Нет тегов. Добавьте их в{" "}
-          <Link to="/settings" className="text-app-accent hover:underline">
-            Настройках
-          </Link>
-          .
-        </p>
-      )}
-
-      <textarea
-        value={description}
-        onChange={(e) => setDescription(e.target.value)}
-        rows={3}
-        placeholder="Описание — по желанию"
-        className="w-full resize-y rounded-md border border-transparent bg-transparent px-0 py-1 text-sm leading-relaxed text-app placeholder:text-app-subtle focus:border-app focus:bg-app-input focus:px-3 focus:py-2 focus:ring-2 focus:ring-[var(--app-accent)] focus:outline-none"
-      />
-
-      <div className="space-y-4 border-t border-app pt-4">
-        <PropertyField
-          label="Приоритет"
-          mark={<PriorityMark priority={priority} />}
-        >
-          <div className="flex flex-wrap gap-1">
-            {TODO_PRIORITIES.map((value) => (
-              <ChoiceChip
-                key={value}
-                selected={value === priority}
-                onClick={() => setPriority(value)}
-              >
-                {getPriorityLabel(value)}
-              </ChoiceChip>
-            ))}
-          </div>
-        </PropertyField>
-
-        <div className="grid gap-4 sm:grid-cols-2">
-          <PropertyField label="Событие" htmlFor="new-todo-event">
-            <DateTimeField
-              id="new-todo-event"
-              value={eventDate}
-              onChange={setEventDate}
+      }
+      main={
+        <>
+          <EntitySheetHeader
+            className="max-lg:order-3"
+            mark={
+              <StatusCycleButton
+                status={status}
+                disabled={loading}
+                onClick={() => setStatus(nextStatus(status))}
+                className="mt-1 hidden lg:inline-flex"
+                iconClassName="h-6 w-6"
+              />
+            }
+          >
+            <label htmlFor="new-todo-title-input" className="sr-only">
+              Название задачи
+            </label>
+            <input
+              id="new-todo-title-input"
+              type="text"
+              value={title}
+              onChange={(e) => setTitle(e.target.value)}
+              className={entityTitleClass + " text-app"}
+              placeholder="Название задачи"
+              required
             />
-          </PropertyField>
+          </EntitySheetHeader>
+          <EntitySheetMain error={error} className="max-lg:order-5">
+            <EntityDescriptionField
+              value={description}
+              onChange={setDescription}
+              collapsibleEmpty
+            />
+          </EntitySheetMain>
+        </>
+      }
+      aside={
+        <>
+            <div className="max-lg:contents lg:flex lg:flex-1 lg:flex-col lg:gap-5 lg:px-5 lg:py-5">
+              <div className="grid max-lg:order-1 grid-cols-2 gap-2 px-4 pt-4 lg:order-3 lg:grid-cols-1 lg:gap-5 lg:p-0">
+              <PropertyField label="Событие" htmlFor="new-todo-event">
+                <DateTimeField
+                  id="new-todo-event"
+                  value={eventDate}
+                  onChange={setEventDate}
+                  emptyLabel="без события"
+                />
+              </PropertyField>
+              <PropertyField label="Срок" htmlFor="new-todo-due">
+                {dueLabel ? (
+                  <p
+                    className={
+                      "hidden px-1.5 text-xs lg:block " +
+                      (overdue
+                        ? "font-medium text-[var(--app-danger)]"
+                        : dueSoon
+                          ? "font-medium text-app"
+                          : "text-app-muted")
+                    }
+                  >
+                    {dueLabel}
+                  </p>
+                ) : null}
+                <DateTimeField
+                  id="new-todo-due"
+                  value={dueDate}
+                  onChange={setDueDate}
+                  emptyLabel="без срока"
+                />
+              </PropertyField>
+            </div>
 
-          <PropertyField label="Срок" htmlFor="new-todo-due">
-            {dueLabel && (
-              <p
-                className={
-                  "px-1.5 text-xs " +
-                  (overdue
-                    ? "font-medium text-[var(--app-danger)]"
-                    : dueSoon
-                      ? "font-medium text-app"
-                      : "text-app-muted")
+            <div className="max-lg:order-2 lg:hidden">
+              <TodoStatusPriorityRow
+                status={status}
+                priority={priority}
+                disabled={loading}
+                onStatus={() => setStatus(nextStatus(status))}
+                onPriority={() => setPriority(nextPriority(priority))}
+              />
+            </div>
+
+            <div className="hidden lg:order-1 lg:block">
+              <PropertyField label="Статус">
+                <button
+                  type="button"
+                  disabled={loading}
+                  onClick={() => setStatus(nextStatus(status))}
+                  className="group/status flex w-full items-center gap-2 rounded-md px-1.5 py-1 text-left text-sm text-app hover:bg-app-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] disabled:opacity-40"
+                >
+                  <StatusCycleIcon status={status} />
+                  {getStatusLabel(status)}
+                </button>
+              </PropertyField>
+            </div>
+
+            <div className="hidden lg:order-2 lg:block">
+              <PropertyField label="Приоритет">
+                <div className="flex flex-col gap-0.5">
+                  {TODO_PRIORITIES.map((value) => {
+                    const selected = value === priority;
+                    return (
+                      <button
+                        key={value}
+                        type="button"
+                        onClick={() => setPriority(value)}
+                        aria-pressed={selected}
+                        className={
+                          "inline-flex items-center rounded-md px-1.5 py-1.5 text-left text-xs transition-colors " +
+                          (selected
+                            ? "bg-app-surface text-app shadow-sm"
+                            : "text-app-subtle hover:bg-app-surface-muted hover:text-app")
+                        }
+                      >
+                        {getPriorityLabel(value)}
+                      </button>
+                    );
+                  })}
+                </div>
+              </PropertyField>
+            </div>
+
+            <div className="max-lg:order-4 lg:order-5">
+              <TagPicker
+                compact
+                tags={tags}
+                selectedIds={tagIds}
+                onToggle={(id) =>
+                  setTagIds((prev) =>
+                    prev.includes(id)
+                      ? prev.filter((tagId) => tagId !== id)
+                      : [...prev, id],
+                  )
                 }
-              >
-                {dueLabel}
-              </p>
-            )}
-            <DateTimeField
-              id="new-todo-due"
-              value={dueDate}
-              onChange={setDueDate}
-            />
-          </PropertyField>
-        </div>
-      </div>
-
-      <button
-        type="submit"
-        disabled={loading || !title.trim()}
-        className={btnPrimary + " w-full"}
-      >
-        {loading ? "Создаю..." : "Создать задачу"}
-      </button>
-    </form>
+              />
+            </div>
+            </div>
+            <EntitySheetActions mobile={false}>
+            <button
+              type="submit"
+              disabled={loading || !title.trim()}
+              className={btnPrimary + " w-full"}
+            >
+              {loading ? "Создаю..." : "Создать задачу"}
+            </button>
+          </EntitySheetActions>
+        </>
+      }
+    />
   );
 }

@@ -1,4 +1,5 @@
 import { useEffect, useId, useRef, useState } from "react";
+import { useLocation } from "react-router-dom";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
 import { EntityTile, MoreIcon } from "@/components/EntityTile";
@@ -8,6 +9,7 @@ import { useToast } from "@/contexts/ToastContext";
 import type { TodoRow } from "@/components/TodoList";
 import { apiFetch } from "@/lib/api";
 import { TODO_PRIORITIES, getPriorityLabel } from "@/lib/labels";
+import { locationFrom } from "@/lib/nav";
 import { previewDescription, todoTileWhen, type TileWhenMode } from "@/lib/tileWhen";
 import { getPriorityStripeClass } from "@/lib/utils";
 
@@ -26,6 +28,7 @@ export function TodoItem({
   whenMode = "list",
   occurrenceKey,
 }: TodoItemProps) {
+  const location = useLocation();
   const { pushToast } = useToast();
   const menuId = useId();
   const menuRef = useRef<HTMLDivElement>(null);
@@ -177,6 +180,7 @@ export function TodoItem({
         }
         title={todo.title}
         titleTo={`/todos/${todo.id}`}
+        titleState={{ from: locationFrom(location) }}
         done={isDone}
         headerLeft={headerLeft}
         headerRight={headerRight}

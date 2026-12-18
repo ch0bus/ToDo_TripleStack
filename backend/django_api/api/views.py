@@ -1036,8 +1036,12 @@ class InboxView(APIView):
             {
                 "todos": TodoSerializer(todos, many=True, context=ctx).data,
                 "events": EventSerializer(events, many=True, context=ctx).data,
-                "todo_total": _unique_count(todos_base),
-                "event_total": _unique_count(events_base),
+                "todo_total": _unique_count(
+                    todos_base.exclude(status=Status.DONE)
+                ),
+                "event_total": _unique_count(
+                    events_base.filter(attended=False)
+                ),
                 "todo_done_total": _unique_count(done_base),
                 "todo_done_in_range": _unique_count(
                     done_base.filter(

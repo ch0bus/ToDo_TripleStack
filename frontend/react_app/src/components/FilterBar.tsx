@@ -18,7 +18,7 @@ function FilterIcon() {
       strokeWidth="2"
       strokeLinecap="round"
       strokeLinejoin="round"
-      className="h-5 w-5"
+      className="h-4 w-4"
       aria-hidden
     >
       <path d="M4 5h16l-6.5 8v5l-3 1.5v-6.5L4 5z" />
@@ -29,9 +29,11 @@ function FilterIcon() {
 export function FilterBar({
   variant = "icon",
   menuPlacement = "down",
+  className = "",
 }: {
   variant?: "icon" | "nav";
   menuPlacement?: "down" | "up";
+  className?: string;
 } = {}) {
   const [searchParams, setSearchParams] = useSearchParams();
   const [open, setOpen] = useState(false);
@@ -45,6 +47,7 @@ export function FilterBar({
     const params = new URLSearchParams(searchParams);
     if (value) params.set(name, value);
     else params.delete(name);
+    params.delete("page");
     setSearchParams(params);
   }
 
@@ -80,7 +83,10 @@ export function FilterBar({
   return (
     <div
       ref={rootRef}
-      className={nav ? "relative min-w-0" : "relative shrink-0"}
+      className={
+        (nav ? "relative min-w-0" : "relative shrink-0") +
+        (className ? ` ${className}` : "")
+      }
     >
       <button
         type="button"
@@ -92,7 +98,7 @@ export function FilterBar({
           nav
             ? "mobile-bottom-nav-tab " +
               (active || open ? "text-app" : "text-app-muted")
-            : "relative flex h-10 w-10 items-center justify-center rounded-md border " +
+            : "relative flex h-8 w-8 items-center justify-center rounded-md border " +
               (active || open
                 ? "border-app-strong bg-app-surface-muted text-app"
                 : "border-app text-app-muted hover:bg-app-surface-muted hover:text-app")
@@ -118,7 +124,7 @@ export function FilterBar({
             "absolute z-40 w-64 rounded-xl border border-app bg-app-modal p-3 shadow-app " +
             (menuPlacement === "up"
               ? "bottom-full left-0 mb-2"
-              : "left-0 top-full mt-1")
+              : "right-0 top-full mt-1")
           }
         >
           <div className="space-y-1">
@@ -180,6 +186,7 @@ export function StatusFilter({
     const params = new URLSearchParams(searchParams);
     if (!value || value === currentStatus) params.delete("status");
     else params.set("status", value);
+    params.delete("page");
     setSearchParams(params);
   }
 

@@ -14,6 +14,7 @@ export function backLabel(path: string): string {
   if (path.startsWith("/notes")) return "Заметки";
   if (path.startsWith("/search")) return "Поиск";
   if (path.startsWith("/archive")) return "Архив";
+  if (path.startsWith("/open")) return "Список";
   if (path.startsWith("/settings")) return "Настройки";
   return "Входящие";
 }

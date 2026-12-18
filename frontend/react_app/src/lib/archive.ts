@@ -10,52 +10,79 @@ import {
 import type { TagRef } from "@/lib/tags";
 
 export type ArchiveKind = "todos" | "events";
+export type ListCollection = "archive" | "open";
 export type ArchivePeriod = "week" | "month" | "all" | "custom";
 
-export function archivePath(
-  kind: ArchiveKind,
-  params?: {
-    from?: string;
-    to?: string;
-    period?: Exclude<ArchivePeriod, "custom">;
-    tag?: string;
-  },
-): string {
+export type ListPathParams = {
+  from?: string;
+  to?: string;
+  period?: Exclude<ArchivePeriod, "custom">;
+  day?: string;
+  tag?: string;
+  priority?: string;
+  status?: string;
+};
+
+function listQuery(params?: ListPathParams): string {
   const query = new URLSearchParams();
   if (params?.from) query.set("from", params.from);
   if (params?.to) query.set("to", params.to);
-  if (params?.period) query.set("period", params.period);
+  if (params?.period && params.period !== "week") {
+    query.set("period", params.period);
+  }
+  if (params?.day) query.set("day", params.day);
   if (params?.tag) query.set("tag", params.tag);
-  const qs = query.toString();
+  if (params?.priority) query.set("priority", params.priority);
+  if (params?.status) query.set("status", params.status);
+  return query.toString();
+}
+
+export function archivePath(
+  kind: ArchiveKind,
+  params?: ListPathParams,
+): string {
+  const qs = listQuery(params);
   return qs ? `/archive/${kind}?${qs}` : `/archive/${kind}`;
+}
+
+export function openPath(kind: ArchiveKind, params?: ListPathParams): string {
+  const qs = listQuery(params);
+  return qs ? `/open/${kind}?${qs}` : `/open/${kind}`;
 }
 
 export function resolveArchiveRange(
   search: URLSearchParams,
   today = new Date(),
-): { from: string | null; to: string | null; period: ArchivePeriod } {
+): {
+  from: string | null;
+  to: string | null;
+  period: ArchivePeriod;
+  day: Date;
+} {
+  const anchor = parseDateKey(search.get("day") ?? "") ?? today;
   const from = search.get("from") ?? "";
   const to = search.get("to") ?? "";
   if (from && to && parseDateKey(from) && parseDateKey(to)) {
-    const week = weekBounds(today);
+    const fromDate = parseDateKey(from) ?? anchor;
+    const week = weekBounds(fromDate);
     if (from === week.from && to === week.to) {
-      return { from, to, period: "week" };
+      return { from, to, period: "week", day: fromDate };
     }
-    const month = monthBounds(today);
+    const month = monthBounds(fromDate);
     if (from === month.from && to === month.to) {
-      return { from, to, period: "month" };
+      return { from, to, period: "month", day: fromDate };
     }
-    return { from, to, period: "custom" };
+    return { from, to, period: "custom", day: fromDate };
   }
   if (search.get("period") === "all") {
-    return { from: null, to: null, period: "all" };
+    return { from: null, to: null, period: "all", day: anchor };
   }
   if (search.get("period") === "month") {
-    const month = monthBounds(today);
-    return { from: month.from, to: month.to, period: "month" };
+    const month = monthBounds(anchor);
+    return { from: month.from, to: month.to, period: "month", day: anchor };
   }
-  const week = weekBounds(today);
-  return { from: week.from, to: week.to, period: "week" };
+  const week = weekBounds(anchor);
+  return { from: week.from, to: week.to, period: "week", day: anchor };
 }
 
 export function weekBounds(day: Date): { from: string; to: string } {
@@ -67,11 +94,11 @@ export function archivePeriodLabel(
   period: ArchivePeriod,
   from: string | null,
   to: string | null,
-  today = new Date(),
+  day = new Date(),
 ): string {
   if (period === "all") return "всё время";
-  if (period === "month") return formatMonthTitle(today);
-  if (period === "week") return formatWeekRangeTitle(startOfWeek(today));
+  if (period === "month") return formatMonthTitle(day);
+  if (period === "week") return formatWeekRangeTitle(startOfWeek(day));
   if (from && to) {
     const start = parseDateKey(from);
     const end = parseDateKey(to);

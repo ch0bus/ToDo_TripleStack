@@ -1015,3 +1015,24 @@ class InboxLoadTests(APITestCase):
         self.assertEqual(res.status_code, 200, res.data)
         self.assertLess(len(res.data["events"]), 8)
         self.assertEqual(res.data["event_total"], 1)
+
+    def test_inbox_totals_skip_done_and_attended(self):
+        Todo.objects.create(user=self.user, title="open")
+        Todo.objects.create(user=self.user, title="done", status=Status.DONE)
+        Event.objects.create(
+            user=self.user,
+            title="open",
+            start_at=datetime(2026, 3, 3, 10, tzinfo=UTC),
+        )
+        Event.objects.create(
+            user=self.user,
+            title="was",
+            start_at=datetime(2026, 3, 4, 10, tzinfo=UTC),
+            attended=True,
+        )
+        res = self.client.get("/api/inbox/?from=2026-03-02&to=2026-03-08")
+        self.assertEqual(res.status_code, 200, res.data)
+        self.assertEqual(res.data["todo_total"], 1)
+        self.assertEqual(res.data["event_total"], 1)
+        self.assertEqual(res.data["todo_done_total"], 1)
+        self.assertEqual(res.data["event_attended_total"], 1)

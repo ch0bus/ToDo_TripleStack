@@ -29,6 +29,12 @@ const ArchiveTodosPage = lazy(() =>
     default: m.ArchiveTodosPage,
   })),
 );
+const OpenTodosPage = lazy(() =>
+  import("@/pages/OpenTodosPage").then((m) => ({ default: m.OpenTodosPage })),
+);
+const OpenEventsPage = lazy(() =>
+  import("@/pages/OpenEventsPage").then((m) => ({ default: m.OpenEventsPage })),
+);
 const SearchPage = lazy(() =>
   import("@/pages/SearchPage").then((m) => ({ default: m.SearchPage })),
 );
@@ -80,6 +86,8 @@ export default function App() {
             <Route path="/search" element={<SearchPage />} />
             <Route path="/archive/todos" element={<ArchiveTodosPage />} />
             <Route path="/archive/events" element={<ArchiveEventsPage />} />
+            <Route path="/open/todos" element={<OpenTodosPage />} />
+            <Route path="/open/events" element={<OpenEventsPage />} />
             <Route path="/calendar" element={<CalendarPage />} />
             <Route path="/settings/shifts" element={<ShiftSettingsPage />} />
             <Route path="/settings" element={<SettingsPage />} />

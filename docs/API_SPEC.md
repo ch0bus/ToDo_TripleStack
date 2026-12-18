@@ -193,7 +193,8 @@ Query (все опционально):
 }
 ```
 
-Счётчики `*_total` / `*_in_range` — уникальные серии (как `unique_total`).
+`todo_total` / `event_total` — открытые: без статуса «готово» и без отметки «Был».
+`todo_done_*` / `event_attended_*` — закрытые. Все счётчики — уникальные серии (как `unique_total`).
 
 ### POST `/api/todos/`
 
