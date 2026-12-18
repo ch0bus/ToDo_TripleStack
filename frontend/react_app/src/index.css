@@ -294,6 +294,7 @@ html[data-theme="dark"] .entity-frame:hover {
 }
 .todo-tile-overdue {
   border-color: var(--app-danger);
+  box-shadow: 0 8px 24px color-mix(in srgb, var(--app-danger) 40%, transparent);
 }
 .entity-tile-inner {
   display: flex;

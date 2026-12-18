@@ -11,7 +11,7 @@ import { apiFetch } from "@/lib/api";
 import { TODO_PRIORITIES, getPriorityLabel } from "@/lib/labels";
 import { locationFrom } from "@/lib/nav";
 import { previewDescription, todoTileWhen, type TileWhenMode } from "@/lib/tileWhen";
-import { getPriorityStripeClass } from "@/lib/utils";
+import { getPriorityBorderClass } from "@/lib/utils";
 
 interface TodoItemProps {
   todo: TodoRow;
@@ -164,11 +164,10 @@ export function TodoItem({
     <>
       <EntityTile
         className={
-          "border-app" +
+          getPriorityBorderClass(todo.priority) +
           (busy ? " opacity-80" : "") +
           (menuOpen ? " z-20" : "")
         }
-        stripeClassName={getPriorityStripeClass(todo.priority)}
         overdue={overdue}
         mark={
           <StatusCycleButton

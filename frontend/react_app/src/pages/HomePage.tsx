@@ -157,7 +157,9 @@ function InboxSection({
           />
         )
       ) : empty ? (
-        <p className="text-sm text-app-subtle">{empty}</p>
+        <p className="rounded-xl border border-dashed border-app px-4 py-6 text-sm text-app-subtle">
+          {empty}
+        </p>
       ) : null}
     </section>
   );
@@ -704,15 +706,17 @@ export function HomePage() {
                       count={attendedInScope}
                     />
                   </h2>
-                  <div className="flex shrink-0 items-center gap-2">
-                    <EventFilterBar colors={inboxEventColors} />
-                    <SortBar
-                      paramName="esort"
-                      defaultSort="start"
-                      options={EVENT_SORT_OPTIONS}
-                      label="Сортировка событий"
-                    />
-                  </div>
+                  {inboxEventsPool.length > 0 ? (
+                    <div className="flex shrink-0 items-center gap-2">
+                      <EventFilterBar colors={inboxEventColors} />
+                      <SortBar
+                        paramName="esort"
+                        defaultSort="start"
+                        options={EVENT_SORT_OPTIONS}
+                        label="Сортировка событий"
+                      />
+                    </div>
+                  ) : null}
                 </div>
                 {inboxEvents.length > 0 ? (
                   <ListReveal items={inboxEvents}>
@@ -726,7 +730,7 @@ export function HomePage() {
                     )}
                   </ListReveal>
                 ) : (
-                  <p className="text-sm text-app-subtle">
+                  <p className="rounded-xl border border-dashed border-app px-4 py-6 text-sm text-app-subtle">
                     {inboxEventsPool.length > 0 && eventColor
                       ? "Нет событий выбранного цвета."
                       : events.length > 0
@@ -746,7 +750,7 @@ export function HomePage() {
                   Создать задачу
                 </Link>
               ) : !hasTaskBlocks && filtersActive ? (
-                <p className="text-sm text-app-subtle">
+                <p className="rounded-xl border border-dashed border-app px-4 py-6 text-sm text-app-subtle">
                   По выбранным фильтрам задач нет
                 </p>
               ) : hasTaskBlocks ? (
@@ -772,11 +776,13 @@ export function HomePage() {
                 }
                 reveal
                 action={
-                  <div className="flex shrink-0 items-center gap-2">
-                    <StatusFilter />
-                    <FilterBar className="hidden sm:block" />
-                    <SortBar defaultSort="new" />
-                  </div>
+                  restPool.some((todo) => todo.status !== "done") ? (
+                    <div className="flex shrink-0 items-center gap-2">
+                      <StatusFilter />
+                      <FilterBar className="hidden sm:block" />
+                      <SortBar defaultSort="new" />
+                    </div>
+                  ) : undefined
                 }
                 onUpdated={handleTodoUpdated}
                 onDeleted={handleTodoDeleted}

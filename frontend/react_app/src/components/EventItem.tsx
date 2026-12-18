@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { useLocation } from "react-router-dom";
 
 import { ConfirmDialog } from "@/components/ConfirmDialog";
@@ -7,6 +7,7 @@ import { EntityTile, MoreIcon } from "@/components/EntityTile";
 import { useToast } from "@/contexts/ToastContext";
 import { apiFetch } from "@/lib/api";
 import {
+  DEFAULT_EVENT_COLOR,
   isEventOccurrenceAttended,
   type CalendarEvent,
   type EventEntry,
@@ -107,8 +108,12 @@ export function EventItem({
   return (
     <>
       <EntityTile
-        className={"border-app" + (busy ? " opacity-80" : "") + (menuOpen ? " z-20" : "")}
-        stripeStyle={{ backgroundColor: event.color }}
+        className={"entity-frame" + (busy ? " opacity-80" : "") + (menuOpen ? " z-20" : "")}
+        frameStyle={
+          {
+            "--entity-frame-color": event.color || DEFAULT_EVENT_COLOR,
+          } as CSSProperties
+        }
         overdue={overdue}
         mark={
           <button

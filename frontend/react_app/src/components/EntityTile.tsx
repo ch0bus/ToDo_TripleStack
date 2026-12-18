@@ -19,8 +19,7 @@ export function MoreIcon() {
 
 export function EntityTile({
   className = "",
-  stripeClassName,
-  stripeStyle,
+  frameStyle,
   overdue,
   dimmed,
   mark,
@@ -43,8 +42,7 @@ export function EntityTile({
   menu,
 }: {
   className?: string;
-  stripeClassName?: string;
-  stripeStyle?: CSSProperties;
+  frameStyle?: CSSProperties;
   overdue?: boolean;
   dimmed?: boolean;
   mark: ReactNode;
@@ -84,6 +82,7 @@ export function EntityTile({
         (dimmed ? "opacity-70 " : "") +
         className
       }
+      style={frameStyle}
     >
       <div className="entity-tile-inner">
         <div className="entity-tile-header">
@@ -120,11 +119,6 @@ export function EntityTile({
         </div>
 
         <div className="entity-tile-body">
-          <div
-            className={"entity-tile-stripe " + (stripeClassName ?? "")}
-            style={stripeStyle}
-            aria-hidden
-          />
           <div className="entity-tile-body-main">
             <div className="flex items-start gap-2">
               <Link

@@ -1,7 +1,7 @@
 import { EntityTile } from "@/components/EntityTile";
 import type { TodoRow } from "@/components/TodoList";
 import { previewDescription, todoTileWhen } from "@/lib/tileWhen";
-import { getPriorityStripeClass } from "@/lib/utils";
+import { getPriorityBorderClass } from "@/lib/utils";
 
 function RepeatIcon() {
   return (
@@ -50,8 +50,7 @@ export function CalendarOccurrenceRow({
 
   return (
     <EntityTile
-      className="border-app border-dashed"
-      stripeClassName={getPriorityStripeClass(todo.priority) + " opacity-60"}
+      className={getPriorityBorderClass(todo.priority) + " border-dashed"}
       overdue={overdue}
       dimmed
       mark={<RepeatIcon />}

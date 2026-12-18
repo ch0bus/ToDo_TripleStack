@@ -20,7 +20,6 @@ export function InboxSkeleton() {
                 <div className="h-3 w-16 rounded bg-app-border" />
               </div>
               <div className="entity-tile-body">
-                <div className="entity-tile-stripe bg-app-border" />
                 <div className="entity-tile-body-main">
                   <div className="h-5 w-3/5 rounded bg-app-border" />
                   <div className="mt-2 flex items-center gap-1.5">

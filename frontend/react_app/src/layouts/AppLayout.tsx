@@ -1,4 +1,4 @@
-import { Outlet } from "react-router-dom";
+import { Outlet, useLocation } from "react-router-dom";
 
 import { ErrorBoundary } from "@/components/ErrorBoundary";
 import { Header } from "@/components/Header";
@@ -9,6 +9,7 @@ import { AppShellProvider } from "@/contexts/AppShellContext";
 import { ToastProvider } from "@/contexts/ToastContext";
 
 export function AppLayout() {
+  const location = useLocation();
   return (
     <ToastProvider>
       <AppShellProvider>
@@ -17,7 +18,7 @@ export function AppLayout() {
             <div className="flex min-h-dvh flex-col bg-app text-app max-sm:h-dvh max-sm:overflow-hidden">
               <Header />
               <div className="min-h-0 flex-1 max-sm:overflow-y-auto max-sm:overscroll-y-contain">
-                <ErrorBoundary>
+                <ErrorBoundary key={location.pathname}>
                   <Outlet />
                 </ErrorBoundary>
               </div>
