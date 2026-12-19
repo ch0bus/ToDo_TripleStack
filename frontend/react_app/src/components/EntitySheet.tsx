@@ -199,11 +199,15 @@ export function EntityDescriptionField({
   value,
   onChange,
   collapsibleEmpty = false,
+  placeholder = "Добавьте детали, ссылки, чеклист…",
+  emptyLabel = "Добавить описание",
 }: {
   id?: string;
   value: string;
   onChange: (value: string) => void;
   collapsibleEmpty?: boolean;
+  placeholder?: string;
+  emptyLabel?: string;
 }) {
   const [open, setOpen] = useState(() => Boolean(value.trim()));
   const ref = useRef<HTMLTextAreaElement>(null);
@@ -224,7 +228,7 @@ export function EntityDescriptionField({
           }}
           className="flex w-full items-center rounded-lg border border-dashed border-app px-3 py-2.5 text-left text-sm text-app-subtle hover:bg-app-surface-muted hover:text-app lg:hidden"
         >
-          Добавить описание
+          {emptyLabel}
         </button>
       ) : null}
       <div className={showCta ? "max-lg:hidden" : ""}>
@@ -237,7 +241,7 @@ export function EntityDescriptionField({
           value={value}
           onChange={(e) => onChange(e.target.value)}
           rows={4}
-          placeholder="Добавьте детали, ссылки, чеклист…"
+          placeholder={placeholder}
           className={entityDescriptionClass + " min-h-[6rem] lg:min-h-[12rem]"}
         />
       </div>

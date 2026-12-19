@@ -22,6 +22,22 @@ export function dayNotePath(dateKey: string): string {
   return `/notes/${dateKey}`;
 }
 
+export function splitNoteText(text: string): { title: string; body: string } {
+  const nl = text.search(/\n/);
+  if (nl < 0) return { title: text, body: "" };
+  return {
+    title: text.slice(0, nl),
+    body: text.slice(nl + 1).replace(/^\n+/, ""),
+  };
+}
+
+export function joinNoteText(title: string, body: string): string {
+  const heading = title.trim();
+  const rest = body.trim();
+  if (!rest) return heading;
+  return `${heading}\n\n${rest}`;
+}
+
 export function formatDayNoteLabel(dateKey: string): string {
   const [year, month, day] = dateKey.split("-").map(Number);
   const date = new Date(year, month - 1, day);

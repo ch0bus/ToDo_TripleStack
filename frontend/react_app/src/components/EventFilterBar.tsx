@@ -44,7 +44,7 @@ export function EventFilterBar({
   const rootRef = useRef<HTMLDivElement>(null);
   const current = searchParams.get("ecolor") ?? "";
   const attn = attendance ? parseEventAttn(searchParams.get("eattn")) : undefined;
-  const active = Boolean(current || attn);
+  const active = Boolean(current || (attn && attn !== "all"));
 
   function setColor(value: string) {
     const params = new URLSearchParams(searchParams);

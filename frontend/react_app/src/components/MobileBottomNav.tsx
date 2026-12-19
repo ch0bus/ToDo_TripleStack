@@ -1,7 +1,7 @@
 import { Link, useLocation } from "react-router-dom";
 
 import { CreateAddMenu } from "@/components/CreateAddMenu";
-import { FilterBar } from "@/components/FilterBar";
+import { MobileListFilter } from "@/components/MobileListSheet";
 import { useAppShell } from "@/contexts/AppShellContext";
 import { getAccessToken } from "@/lib/auth";
 import { toDateKey } from "@/lib/calendar";
@@ -100,7 +100,7 @@ export function MobileBottomNav() {
 
   return (
     <nav className="mobile-bottom-nav" aria-label="Основное меню">
-        <FilterBar variant="nav" menuPlacement="up" />
+        <MobileListFilter />
         {onCalendar ? (
           <Link to={weekTo} className={tabClass(false)}>
             <WeekGlyph />

@@ -7,6 +7,8 @@ import {
   type ReactNode,
 } from "react";
 
+import type { TagOption } from "@/lib/tags";
+
 export type AddTarget = {
   day: string;
   hasNote: boolean;
@@ -18,6 +20,10 @@ type AppShellContextValue = {
   registerFiltersToggle: (fn: (() => void) | null) => void;
   addTarget: AddTarget | null;
   registerAddTarget: (target: AddTarget | null) => void;
+  eventColors: string[];
+  registerEventColors: (colors: string[]) => void;
+  noteTags: TagOption[];
+  registerNoteTags: (tags: TagOption[]) => void;
 };
 
 const AppShellContext = createContext<AppShellContextValue | null>(null);
@@ -25,6 +31,8 @@ const AppShellContext = createContext<AppShellContextValue | null>(null);
 export function AppShellProvider({ children }: { children: ReactNode }) {
   const [filtersToggle, setFiltersToggle] = useState<(() => void) | null>(null);
   const [addTarget, setAddTarget] = useState<AddTarget | null>(null);
+  const [eventColors, setEventColors] = useState<string[]>([]);
+  const [noteTags, setNoteTags] = useState<TagOption[]>([]);
 
   // React treats a bare function as setState updater — wrap so we store the callback.
   const registerFiltersToggle = useCallback((fn: (() => void) | null) => {
@@ -35,14 +43,35 @@ export function AppShellProvider({ children }: { children: ReactNode }) {
     setAddTarget(target);
   }, []);
 
+  const registerEventColors = useCallback((colors: string[]) => {
+    setEventColors(colors);
+  }, []);
+
+  const registerNoteTags = useCallback((tags: TagOption[]) => {
+    setNoteTags(tags);
+  }, []);
+
   const value = useMemo(
     () => ({
       filtersToggle,
       registerFiltersToggle,
       addTarget,
       registerAddTarget,
+      eventColors,
+      registerEventColors,
+      noteTags,
+      registerNoteTags,
     }),
-    [filtersToggle, registerFiltersToggle, addTarget, registerAddTarget],
+    [
+      filtersToggle,
+      registerFiltersToggle,
+      addTarget,
+      registerAddTarget,
+      eventColors,
+      registerEventColors,
+      noteTags,
+      registerNoteTags,
+    ],
   );
 
   return (

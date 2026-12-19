@@ -1,116 +1,74 @@
-import { Link, useLocation } from "react-router-dom";
+import type { CSSProperties } from "react";
+import { useLocation } from "react-router-dom";
 
-import { TagChips } from "@/components/TagChips";
+import { EntityTile } from "@/components/EntityTile";
+import { formatDayTitle, parseDateKey } from "@/lib/calendar";
 import {
   dayNotePath,
   formatDayNoteLabel,
+  splitNoteText,
   type DayNote,
 } from "@/lib/dayNotes";
 import { locationFrom } from "@/lib/nav";
+import { tagNames } from "@/lib/tags";
+import { formatDateStamp } from "@/lib/utils";
 
-const tileClass =
-  "flex h-40 min-w-0 overflow-hidden rounded-lg border border-dashed border-app bg-app-surface hover:opacity-90";
-
-function noteParts(text: string): { title: string; rest: string } {
-  const [title, ...restParts] = text.split(/\n+/);
-  return { title, rest: restParts.join(" ") };
-}
-
-function DayNoteTile({ note, from }: { note: DayNote; from: string }) {
-  const { title, rest } = noteParts(note.text);
+export function NoteGlyph({ className = "h-5 w-5" }: { className?: string }) {
   return (
-    <Link
-      to={dayNotePath(note.date)}
-      state={{ from }}
-      className={tileClass}
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className={"shrink-0 text-[var(--calendar-note-frame)] " + className}
+      aria-hidden
     >
-      <span
-        className="w-1 shrink-0 self-stretch bg-[var(--calendar-note-frame)]"
-        aria-hidden
-      />
-      <span className="flex min-h-0 min-w-0 flex-1 flex-col px-3 py-2">
-        <span className="flex items-start justify-between gap-2">
-          <span className="line-clamp-2 min-w-0 text-[15px] font-medium leading-snug text-app">
-            {title}
-          </span>
-          <span className="shrink-0 pt-0.5 text-xs text-app-subtle">
-            {formatDayNoteLabel(note.date)}
-          </span>
-        </span>
-        {rest ? (
-          <span className="mt-1 line-clamp-3 text-[12px] leading-relaxed text-app-subtle">
-            {rest}
-          </span>
-        ) : null}
-        <span className="mt-auto min-h-0 overflow-hidden">
-          <TagChips tags={note.tags} />
-        </span>
-      </span>
-    </Link>
+      <path d="M8 4h8a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V6a2 2 0 0 1 2-2Z" />
+      <path d="M9 9h6M9 13h4" />
+    </svg>
   );
 }
 
-function DayNoteRow({ note, from }: { note: DayNote; from: string }) {
-  const { title, rest } = noteParts(note.text);
-  return (
-    <Link
-      to={dayNotePath(note.date)}
-      state={{ from }}
-      className="flex min-w-0 overflow-hidden rounded-lg border border-dashed border-app bg-app-surface hover:opacity-90"
-    >
-      <span
-        className="w-1 shrink-0 self-stretch bg-[var(--calendar-note-frame)]"
-        aria-hidden
-      />
-      <span className="flex min-w-0 flex-1 items-start gap-2 px-3 py-2">
-        <span className="min-w-0 flex-1 overflow-hidden">
-          <span className="block truncate text-[15px] font-medium leading-snug text-app">
-            {title}
-          </span>
-          {rest ? (
-            <span className="mt-0.5 block truncate text-[12px] leading-relaxed text-app-subtle">
-              {rest}
-            </span>
-          ) : null}
-          <TagChips tags={note.tags} />
-        </span>
-        <span className="shrink-0 pt-0.5 text-xs text-app-subtle">
-          {formatDayNoteLabel(note.date)}
-        </span>
-      </span>
-    </Link>
-  );
-}
+const noteFrame = {
+  "--entity-frame-color": "var(--calendar-note-frame)",
+} as CSSProperties;
 
-export function DayNoteList({
-  notes,
-  variant = "list",
-}: {
-  notes: DayNote[];
-  variant?: "list" | "tiles";
-}) {
+export function DayNoteList({ notes }: { notes: DayNote[] }) {
   const location = useLocation();
   const from = locationFrom(location);
 
-  if (variant === "tiles") {
-    return (
-      <ul className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-3">
-        {notes.map((note) => (
-          <li key={note.date} className="min-w-0">
-            <DayNoteTile note={note} from={from} />
-          </li>
-        ))}
-      </ul>
-    );
-  }
-
   return (
-    <ul className="space-y-2">
-      {notes.map((note) => (
-        <li key={note.date}>
-          <DayNoteRow note={note} from={from} />
-        </li>
-      ))}
+    <ul className="space-y-3">
+      {notes.map((note) => {
+        const { title, body } = splitNoteText(note.text);
+        const parsed = parseDateKey(note.date);
+        return (
+          <EntityTile
+            key={note.date}
+            className="entity-frame"
+            frameStyle={noteFrame}
+            mark={<NoteGlyph className="h-4 w-4" />}
+            title={title || "Заметка"}
+            titleTo={dayNotePath(note.date)}
+            titleState={{ from }}
+            headerLeft="Заметка"
+            headerRight={formatDayNoteLabel(note.date)}
+            headerRightSubtle
+            datetime={parsed ? formatDayTitle(parsed) : note.date}
+            description={body}
+            tags={tagNames(note.tags)}
+            created={note.updated_at ? formatDateStamp(note.updated_at) : undefined}
+            createdTitle={
+              note.updated_at
+                ? new Date(note.updated_at).toLocaleString()
+                : undefined
+            }
+          />
+        );
+      })}
     </ul>
   );
 }

@@ -129,7 +129,7 @@ export function OpenTodosPage() {
       }
       tools={
         <div className="flex items-center gap-2">
-          <FilterBar className="hidden sm:block" />
+          <FilterBar />
           <SortBar defaultSort="new" />
         </div>
       }

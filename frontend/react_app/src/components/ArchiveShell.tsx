@@ -254,9 +254,16 @@ export function ArchiveShell({
         )}
 
         {facts || tools ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
+          <div
+            className={
+              "flex flex-wrap items-center justify-between gap-2" +
+              (!facts ? " max-sm:hidden" : "")
+            }
+          >
             {facts ? <p className="text-sm text-app-muted">{facts}</p> : <span />}
-            {tools}
+            {tools ? (
+              <div className="hidden items-center gap-2 sm:flex">{tools}</div>
+            ) : null}
           </div>
         ) : null}
 

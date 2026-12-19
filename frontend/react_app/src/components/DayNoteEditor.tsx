@@ -1,6 +1,7 @@
-import { useEffect, useId, useRef, useState } from "react";
+import { useEffect, useId, useRef, useState, type CSSProperties } from "react";
 import { Link, useLocation } from "react-router-dom";
 
+import { NoteGlyph } from "@/components/DayNoteList";
 import { TagChips } from "@/components/TagChips";
 import { apiFetch } from "@/lib/api";
 import {
@@ -13,25 +14,6 @@ interface DayNoteEditorProps {
   dateKey: string;
   note: DayNote | undefined;
   onChanged: (note: DayNote | null) => void;
-}
-
-function NoteIcon() {
-  return (
-    <svg
-      xmlns="http://www.w3.org/2000/svg"
-      viewBox="0 0 24 24"
-      fill="none"
-      stroke="currentColor"
-      strokeWidth="1.8"
-      strokeLinecap="round"
-      strokeLinejoin="round"
-      className="mt-0.5 h-5 w-5 shrink-0 text-[var(--calendar-note-frame)]"
-      aria-hidden
-    >
-      <path d="M8 4h8a2 2 0 0 1 2 2v14l-3-2-3 2-3-2-3 2V6a2 2 0 0 1 2-2Z" />
-      <path d="M9 9h6M9 13h4" />
-    </svg>
-  );
 }
 
 function MoreIcon() {
@@ -101,7 +83,7 @@ export function DayNoteEditor({ dateKey, note, onChanged }: DayNoteEditorProps) 
         state={{ from }}
         className="flex w-full items-center gap-2 rounded-lg border border-dashed border-app px-3 py-2.5 text-left text-sm text-app-subtle hover:bg-app-surface-muted hover:text-app"
       >
-        <NoteIcon />
+        <NoteGlyph className="mt-0.5 h-5 w-5" />
         Добавить заметку
       </Link>
     );
@@ -111,9 +93,14 @@ export function DayNoteEditor({ dateKey, note, onChanged }: DayNoteEditorProps) 
     <ul className="min-w-0">
       <li
         className={
-          "group relative flex min-w-0 max-w-full rounded-lg border border-dashed border-app " +
+          "entity-frame group relative flex min-w-0 max-w-full rounded-lg border " +
           (busy ? "opacity-80 " : "") +
           (menuOpen ? "z-20 overflow-visible " : "overflow-hidden ")
+        }
+        style={
+          {
+            "--entity-frame-color": "var(--calendar-note-frame)",
+          } as CSSProperties
         }
       >
         <div className="flex min-w-0 flex-1 items-start gap-1 px-3 py-2.5 sm:gap-2.5">
@@ -122,7 +109,7 @@ export function DayNoteEditor({ dateKey, note, onChanged }: DayNoteEditorProps) 
             state={{ from }}
             className="flex min-w-0 flex-1 items-start gap-2 overflow-hidden text-left hover:opacity-90"
           >
-            <NoteIcon />
+            <NoteGlyph className="mt-0.5 h-5 w-5" />
             <div className="min-w-0 flex-1 overflow-hidden pt-px">
               <p className="truncate text-[15px] font-medium leading-snug text-app">
                 {title}

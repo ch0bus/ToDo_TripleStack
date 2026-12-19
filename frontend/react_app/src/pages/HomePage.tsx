@@ -41,10 +41,12 @@ import { dayNotesMap, type DayNote } from "@/lib/dayNotes";
 import {
   EVENT_SORT_OPTIONS,
   eventColorsInList,
+  filterEventsByAttendance,
   filterEventsByColor,
   groupEventsForRange,
   inboxEventEntries,
   lastMissedEventEntries,
+  parseEventAttn,
   parseEventSort,
   sortDayEventEntries,
   sortEventEntries,
@@ -185,7 +187,8 @@ function InboxScopeSwitch({
 }
 
 export function HomePage() {
-  const { registerFiltersToggle, registerAddTarget } = useAppShell();
+  const { registerFiltersToggle, registerAddTarget, registerEventColors } =
+    useAppShell();
   const location = useLocation();
   const [searchParams, setSearchParams] = useSearchParams();
   const bootRef = useRef<ReturnType<typeof bootInboxCache> | undefined>(undefined);
@@ -421,6 +424,7 @@ export function HomePage() {
   const hasTaskBlocks = todos.length > 0 || missedEvents.length > 0;
   const eventSort = parseEventSort(searchParams.get("esort"), "start");
   const eventColor = searchParams.get("ecolor");
+  const eventAttn = parseEventAttn(searchParams.get("eattn"));
   const inboxEventsPool = useMemo(() => {
     const skipIds = new Set(
       [...dayEvents, ...missedEvents].map((entry) => seriesKey(entry.event)),
@@ -450,10 +454,13 @@ export function HomePage() {
   );
   const inboxEvents = useMemo(() => {
     return sortEventEntries(
-      filterEventsByColor(inboxEventsPool, eventColor),
+      filterEventsByAttendance(
+        filterEventsByColor(inboxEventsPool, eventColor),
+        eventAttn,
+      ),
       eventSort,
     );
-  }, [inboxEventsPool, eventColor, eventSort]);
+  }, [inboxEventsPool, eventColor, eventAttn, eventSort]);
   const attendedInScope =
     inboxScope === "all" ? eventAttendedTotal : eventAttendedInRange;
   const archiveLinkState = { from: locationFrom(location) };
@@ -476,6 +483,11 @@ export function HomePage() {
     });
     return () => registerAddTarget(null);
   }, [selectedKey, dayNote, registerAddTarget]);
+
+  useEffect(() => {
+    registerEventColors(inboxEventColors);
+    return () => registerEventColors([]);
+  }, [inboxEventColors, registerEventColors]);
 
   const noteDays = useMemo(() => {
     const keys = new Set<string>();
@@ -707,7 +719,7 @@ export function HomePage() {
                     />
                   </h2>
                   {inboxEventsPool.length > 0 ? (
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="hidden shrink-0 items-center gap-2 sm:flex">
                       <EventFilterBar colors={inboxEventColors} />
                       <SortBar
                         paramName="esort"
@@ -731,8 +743,13 @@ export function HomePage() {
                   </ListReveal>
                 ) : (
                   <p className="rounded-xl border border-dashed border-app px-4 py-6 text-sm text-app-subtle">
-                    {inboxEventsPool.length > 0 && eventColor
-                      ? "Нет событий выбранного цвета."
+                    {inboxEventsPool.length > 0 &&
+                    (eventColor || (eventAttn && eventAttn !== "all"))
+                      ? eventColor && eventAttn && eventAttn !== "all"
+                        ? "Нет событий с выбранными фильтрами."
+                        : eventAttn && eventAttn !== "all"
+                          ? "Нет событий с этой отметкой."
+                          : "Нет событий выбранного цвета."
                       : events.length > 0
                         ? inboxScope === "week"
                           ? "На этой неделе других событий нет"
@@ -777,9 +794,9 @@ export function HomePage() {
                 reveal
                 action={
                   restPool.some((todo) => todo.status !== "done") ? (
-                    <div className="flex shrink-0 items-center gap-2">
+                    <div className="hidden shrink-0 items-center gap-2 sm:flex">
                       <StatusFilter />
-                      <FilterBar className="hidden sm:block" />
+                      <FilterBar />
                       <SortBar defaultSort="new" />
                     </div>
                   ) : undefined

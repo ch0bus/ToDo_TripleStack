@@ -130,7 +130,8 @@ function CalendarSkeleton() {
 }
 
 export function CalendarPage() {
-  const { registerFiltersToggle, registerAddTarget } = useAppShell();
+  const { registerFiltersToggle, registerAddTarget, registerEventColors } =
+    useAppShell();
   const location = useLocation();
   const navigate = useNavigate();
   const [searchParams, setSearchParams] = useSearchParams();
@@ -439,6 +440,11 @@ export function CalendarPage() {
     registerFiltersToggle(() => setSidebarOpen(true));
     return () => registerFiltersToggle(null);
   }, [registerFiltersToggle]);
+
+  useEffect(() => {
+    registerEventColors(eventFilterColors);
+    return () => registerEventColors([]);
+  }, [eventFilterColors, registerEventColors]);
 
   useEffect(() => {
     void loadTags();
@@ -1148,7 +1154,7 @@ export function CalendarPage() {
                       count={periodDoneCount}
                     />
                   </h2>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="hidden shrink-0 items-center gap-2 sm:flex">
                     <StatusFilter includeDone />
                     <SortBar defaultSort="due" />
                   </div>
@@ -1193,7 +1199,7 @@ export function CalendarPage() {
                       count={periodAttendedCount}
                     />
                   </h2>
-                  <div className="flex shrink-0 items-center gap-2">
+                  <div className="hidden shrink-0 items-center gap-2 sm:flex">
                     <EventFilterBar colors={eventFilterColors} attendance />
                     <SortBar
                       paramName="esort"

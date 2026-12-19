@@ -1,15 +1,18 @@
-import { useEffect, useState, type FormEvent } from "react";
+import { useEffect, useMemo, useState, type FormEvent } from "react";
 import { useLocation, useNavigate, useSearchParams } from "react-router-dom";
 
 import { DayNoteList } from "@/components/DayNoteList";
+import { DayPicker } from "@/components/DayPicker";
 import { ChoiceChip } from "@/components/FormFields";
 import { ListReveal } from "@/components/ListReveal";
 import { LoadingBar } from "@/components/LoadingBar";
 import { SearchField } from "@/components/SearchField";
+import { useAppShell } from "@/contexts/AppShellContext";
 import { apiFetch } from "@/lib/api";
 import { parseDateKey, toDateKey } from "@/lib/calendar";
 import {
   dayNotePath,
+  formatDayNoteLabel,
   notesPeriodLabel,
   resolveNotesRange,
   type DayNote,
@@ -21,7 +24,7 @@ import {
   visibleTagOptions,
   type TagOption,
 } from "@/lib/tags";
-import { btnPrimary, inputClass } from "@/lib/uiClasses";
+import { btnPrimary } from "@/lib/uiClasses";
 
 const PERIODS: { value: Exclude<NotesPeriod, "custom">; label: string }[] = [
   { value: "week", label: "Неделя" },
@@ -33,12 +36,13 @@ const PERIODS: { value: Exclude<NotesPeriod, "custom">; label: string }[] = [
 function AddNoteButton() {
   const location = useLocation();
   const navigate = useNavigate();
-  const [date, setDate] = useState(toDateKey(new Date()));
+  const [day, setDay] = useState(() => new Date());
+  const dateKey = toDateKey(day);
 
   function submit(event: FormEvent) {
     event.preventDefault();
-    if (!parseDateKey(date)) return;
-    navigate(dayNotePath(date), {
+    if (!parseDateKey(dateKey)) return;
+    navigate(dayNotePath(dateKey), {
       state: { from: locationFrom(location) },
     });
   }
@@ -46,16 +50,16 @@ function AddNoteButton() {
   return (
     <form
       onSubmit={submit}
-      className="flex min-w-0 flex-wrap items-center justify-end gap-2"
+      className="hidden min-w-0 flex-wrap items-center justify-end gap-2 sm:flex"
     >
-      <input
-        type="date"
-        value={date}
-        onChange={(event) => setDate(event.target.value)}
-        className={inputClass + " h-10 w-[11.5rem]"}
-        aria-label="Дата заметки"
-        required
-      />
+      <div className="min-w-[12rem] rounded-md border border-app bg-app-input">
+        <DayPicker
+          value={day}
+          label={formatDayNoteLabel(dateKey)}
+          onChange={setDay}
+          align="start"
+        />
+      </div>
       <button type="submit" className={btnPrimary + " h-10 whitespace-nowrap"}>
         Добавить заметку
       </button>
@@ -64,6 +68,7 @@ function AddNoteButton() {
 }
 
 export function NotesPage() {
+  const { registerNoteTags } = useAppShell();
   const [searchParams, setSearchParams] = useSearchParams();
   const q = (searchParams.get("q") ?? "").trim();
   const tag = searchParams.get("tag") ?? "";
@@ -135,11 +140,15 @@ export function NotesPage() {
     };
   }, [q, tag, range.from, range.to]);
 
-  const tagOptions = visibleTagOptions(
-    tags,
-    hidden,
-    tag ? [Number(tag)] : [],
+  const tagOptions = useMemo(
+    () => visibleTagOptions(tags, hidden, tag ? [Number(tag)] : []),
+    [tags, hidden, tag],
   );
+
+  useEffect(() => {
+    registerNoteTags(tagOptions);
+    return () => registerNoteTags([]);
+  }, [tagOptions, registerNoteTags]);
 
   function setPeriod(next: Exclude<NotesPeriod, "custom">) {
     setSearchParams(
@@ -201,7 +210,7 @@ export function NotesPage() {
             </div>
             <AddNoteButton />
           </div>
-          <div className="mt-3 flex flex-wrap gap-1" role="group" aria-label="Период">
+          <div className="mt-3 hidden flex-wrap gap-1 sm:flex" role="group" aria-label="Период">
             {PERIODS.map((option) => (
               <ChoiceChip
                 key={option.value}
@@ -213,7 +222,7 @@ export function NotesPage() {
             ))}
           </div>
           {tagOptions.length > 0 ? (
-            <div className="mt-2 flex flex-wrap gap-1" role="group" aria-label="Тег">
+            <div className="mt-2 hidden flex-wrap gap-1 sm:flex" role="group" aria-label="Тег">
               <ChoiceChip selected={!tag} onClick={() => setTag("")}>
                 Все
               </ChoiceChip>
@@ -244,7 +253,7 @@ export function NotesPage() {
         </div>
 
         {error && (
-          <div className="rounded-md border border-red-700 bg-red-900/40 px-3 py-2 text-sm text-red-200">
+          <div className="chip-danger rounded-lg border px-3 py-2 text-sm">
             {error}
           </div>
         )}
@@ -261,10 +270,12 @@ export function NotesPage() {
         >
           {notes.length > 0 ? (
             <ListReveal items={notes}>
-              {(visible) => <DayNoteList notes={visible} variant="tiles" />}
+              {(visible) => <DayNoteList notes={visible} />}
             </ListReveal>
           ) : loading ? null : (
-            <p className="text-sm text-app-subtle">{empty}</p>
+            <p className="rounded-xl border border-dashed border-app px-4 py-6 text-sm text-app-subtle">
+              {empty}
+            </p>
           )}
         </div>
       </div>

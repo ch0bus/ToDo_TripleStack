@@ -7,6 +7,7 @@ import { EventFilterBar } from "@/components/EventFilterBar";
 import { EventList } from "@/components/EventList";
 import { ListPager } from "@/components/ListPager";
 import { SortBar } from "@/components/SortBar";
+import { useAppShell } from "@/contexts/AppShellContext";
 import { apiFetch } from "@/lib/api";
 import { resolveArchiveRange } from "@/lib/archive";
 import {
@@ -50,6 +51,7 @@ function eventMatchesQuery(entry: EventEntry, q: string): boolean {
 }
 
 export function OpenEventsPage() {
+  const { registerEventColors } = useAppShell();
   const location = useLocation();
   const [searchParams] = useSearchParams();
   const backTo = backFromState(location.state);
@@ -118,6 +120,12 @@ export function OpenEventsPage() {
   const page = parsePage(searchParams.get("page"), pageCount);
   const visible = pageSlice(rows, page, pageSize);
   const colors = useMemo(() => eventColorsInList(pool), [pool]);
+
+  useEffect(() => {
+    registerEventColors(colors);
+    return () => registerEventColors([]);
+  }, [colors, registerEventColors]);
+
   const facts = rows.length
     ? attn === "attended"
       ? `${rows.length} был`

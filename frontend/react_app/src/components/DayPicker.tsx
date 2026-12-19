@@ -33,11 +33,13 @@ export function DayPicker({
   label,
   onChange,
   onPickRange,
+  align = "center",
 }: {
   value: Date;
   label: string;
   onChange: (day: Date) => void;
   onPickRange?: () => void;
+  align?: "center" | "start";
 }) {
   const panelId = useId();
   const rootRef = useRef<HTMLDivElement>(null);
@@ -75,7 +77,10 @@ export function DayPicker({
         aria-expanded={open}
         aria-controls={panelId}
         onClick={() => setOpen((next) => !next)}
-        className="flex w-full items-center justify-center gap-2 rounded-md px-2 py-1.5 text-sm text-app hover:bg-app-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)]"
+        className={
+          "flex w-full items-center gap-2 rounded-md px-2 py-1.5 text-sm text-app hover:bg-app-surface-muted focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] " +
+          (align === "start" ? "justify-start" : "justify-center")
+        }
       >
         <CalendarIcon />
         <span className="truncate capitalize">{label}</span>

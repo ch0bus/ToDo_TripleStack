@@ -458,7 +458,7 @@ export function filterEventsByColor(
   return entries.filter((entry) => entry.event.color === color);
 }
 
-export const EVENT_ATTN_VALUES = ["open", "attended"] as const;
+export const EVENT_ATTN_VALUES = ["open", "attended", "missed", "all"] as const;
 export type EventAttn = (typeof EVENT_ATTN_VALUES)[number];
 
 export function parseEventAttn(
@@ -476,6 +476,13 @@ export function filterEventsByAttendance(
 ): EventEntry[] {
   if (attn === "open") return entries.filter((entry) => !entry.attended);
   if (attn === "attended") return entries.filter((entry) => entry.attended);
+  if (attn === "missed") {
+    return entries.filter(
+      (entry) =>
+        !entry.attended &&
+        isEventOccurrenceMissed(entry.event, entry.occurrenceStartKey),
+    );
+  }
   return entries;
 }
 
