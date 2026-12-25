@@ -454,8 +454,10 @@ class ShiftPatternSerializer(serializers.Serializer):
             }
         return {
             "layer_id": instance.layer_id,
-            "start_date": instance.start_date,
-            "end_date": instance.end_date,
+            "start_date": instance.start_date.isoformat()
+            if instance.start_date
+            else None,
+            "end_date": instance.end_date.isoformat() if instance.end_date else None,
             "slots": [
                 {
                     "position": slot.position,

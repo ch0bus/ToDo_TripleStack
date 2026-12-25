@@ -1,9 +1,11 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 
 import { ShiftLayerEyeIcon } from "@/components/ShiftLayerEyeIcon";
 import {
   formatKindMeta,
   isHexColor,
+  patternSlotKindIds,
+  toDateInputValue,
   type ShiftCalendar,
   type ShiftKind,
   type ShiftKindWrite,
@@ -62,10 +64,12 @@ export function ShiftSchedulePanel({
   const [hourlyRate, setHourlyRate] = useState("0");
   const [layerName, setLayerName] = useState(activeLayer.name);
   const [calendarName, setCalendarName] = useState(calendar.name);
-  const [startDate, setStartDate] = useState(pattern.start_date ?? "");
-  const [endDate, setEndDate] = useState(pattern.end_date ?? "");
-  const [slots, setSlots] = useState<Array<number | null>>(
-    () => pattern.slots.map((s) => s.kind_id),
+  const [startDate, setStartDate] = useState(() =>
+    toDateInputValue(pattern.start_date),
+  );
+  const [endDate, setEndDate] = useState(() => toDateInputValue(pattern.end_date));
+  const [slots, setSlots] = useState<Array<number | null>>(() =>
+    patternSlotKindIds(pattern),
   );
   const [editId, setEditId] = useState<number | null>(null);
   const [editName, setEditName] = useState("");
@@ -75,6 +79,33 @@ export function ShiftSchedulePanel({
   const [editRate, setEditRate] = useState("0");
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+
+  const savedSlotKey = patternSlotKindIds(pattern).join(",");
+  useEffect(() => {
+    setStartDate(toDateInputValue(pattern.start_date));
+    setEndDate(toDateInputValue(pattern.end_date));
+    setSlots(patternSlotKindIds(pattern));
+  }, [pattern.layer_id, pattern.start_date, pattern.end_date, savedSlotKey]);
+
+  useEffect(() => {
+    setLayerName(activeLayer.name);
+  }, [activeLayer.id, activeLayer.name]);
+
+  useEffect(() => {
+    setCalendarName(calendar.name);
+  }, [calendar.id, calendar.name]);
+
+  function cycleSlot(index: number) {
+    const sequence: Array<number | null> = [null, ...kinds.map((kind) => kind.id)];
+    if (sequence.length === 0) return;
+    setSlots((prev) =>
+      prev.map((kindId, i) => {
+        if (i !== index) return kindId;
+        const pos = sequence.indexOf(kindId);
+        return sequence[(pos + 1) % sequence.length];
+      }),
+    );
+  }
 
   function parseKindFields(
     hoursRaw: string,
@@ -501,34 +532,49 @@ export function ShiftSchedulePanel({
               </label>
             </div>
             <p className="text-[11px] text-app-subtle">
-              Пустой конец — цикл без ограничения.
+              Пустой конец — цикл без ограничения. Нажмите на день цикла,
+              чтобы сменить тип.
             </p>
+            {slots.length === 0 ? (
+              <p className="text-xs text-app-subtle">
+                Шаблон не задан — добавьте дни цикла.
+              </p>
+            ) : null}
             <div className="flex flex-wrap gap-1.5">
               {slots.map((kindId, index) => {
                 const kind = kinds.find((k) => k.id === kindId);
                 return (
                   <span
-                    key={`${index}-${kindId ?? "off"}`}
+                    key={index}
                     className="inline-flex items-center gap-1 rounded-md border border-app px-2 py-1 text-xs text-app"
                   >
-                    {kind ? (
-                      <>
-                        <span
-                          className="h-2.5 w-2.5 rounded-sm"
-                          style={{ backgroundColor: kind.color }}
-                        />
-                        {kind.name}
-                      </>
-                    ) : (
-                      "Выходной"
-                    )}
+                    <button
+                      type="button"
+                      onClick={() => cycleSlot(index)}
+                      className="inline-flex items-center gap-1 hover:underline"
+                      aria-label={`Изменить день ${index + 1}`}
+                      title="Сменить тип дня"
+                    >
+                      <span className="text-app-subtle">{index + 1}.</span>
+                      {kind ? (
+                        <>
+                          <span
+                            className="h-2.5 w-2.5 rounded-sm"
+                            style={{ backgroundColor: kind.color }}
+                          />
+                          {kind.name}
+                        </>
+                      ) : (
+                        "Выходной"
+                      )}
+                    </button>
                     <button
                       type="button"
                       onClick={() =>
                         setSlots((prev) => prev.filter((_, i) => i !== index))
                       }
                       className="text-app-subtle hover:text-[var(--app-danger)]"
-                      aria-label="Убрать слот"
+                      aria-label={`Убрать день ${index + 1}`}
                     >
                       ×
                     </button>

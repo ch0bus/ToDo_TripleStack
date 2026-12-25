@@ -88,6 +88,17 @@ export function emptyPattern(layerId: number | null = null): ShiftPattern {
   return { layer_id: layerId, start_date: null, end_date: null, slots: [] };
 }
 
+/** Значение для `<input type="date">`: только `YYYY-MM-DD`. */
+export function toDateInputValue(value: string | null | undefined): string {
+  if (!value) return "";
+  const match = /^(\d{4}-\d{2}-\d{2})/.exec(value);
+  return match?.[1] ?? "";
+}
+
+export function patternSlotKindIds(pattern: ShiftPattern): Array<number | null> {
+  return pattern.slots.map((slot) => slot.kind_id);
+}
+
 export function shiftMarksByDate(
   days: ShiftDay[],
   layers: ShiftLayer[],

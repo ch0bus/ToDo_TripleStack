@@ -46,7 +46,7 @@ export function ShiftSettingsPage() {
   const activePattern = useMemo(() => {
     if (!activeLayer) return emptyPattern(null);
     return (
-      patterns.find((row) => row.layer_id === activeLayer.id) ??
+      patterns.find((row) => Number(row.layer_id) === activeLayer.id) ??
       emptyPattern(activeLayer.id)
     );
   }, [patterns, activeLayer]);
@@ -69,8 +69,20 @@ export function ShiftSettingsPage() {
       apiFetch(`/shift-kinds/?${calendarQ}`),
       apiFetch(`/shift-pattern/?${calendarQ}`),
     ]);
-    if (layersRes.ok) {
-      const nextLayers = (await layersRes.json()) as ShiftLayer[];
+    const nextLayers = layersRes.ok
+      ? ((await layersRes.json()) as ShiftLayer[])
+      : null;
+    const nextKinds = kindsRes.ok
+      ? ((await kindsRes.json()) as ShiftKind[])
+      : null;
+    let nextPatterns: ShiftPattern[] | null = null;
+    if (patternRes.ok) {
+      const payload = await patternRes.json();
+      nextPatterns = Array.isArray(payload)
+        ? (payload as ShiftPattern[])
+        : [payload as ShiftPattern];
+    }
+    if (nextLayers) {
       setLayers(nextLayers);
       setActiveLayerId((current) => {
         if (current && nextLayers.some((layer) => layer.id === current)) {
@@ -79,13 +91,8 @@ export function ShiftSettingsPage() {
         return nextLayers[0]?.id ?? null;
       });
     }
-    if (kindsRes.ok) setKinds((await kindsRes.json()) as ShiftKind[]);
-    if (patternRes.ok) {
-      const payload = await patternRes.json();
-      setPatterns(
-        Array.isArray(payload) ? (payload as ShiftPattern[]) : [payload as ShiftPattern],
-      );
-    }
+    if (nextKinds) setKinds(nextKinds);
+    if (nextPatterns) setPatterns(nextPatterns);
   }, [selected]);
 
   useEffect(() => {
