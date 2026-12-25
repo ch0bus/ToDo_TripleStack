@@ -198,3 +198,19 @@ export function isOverdue(
   const diff = getCalendarDayDiff(dueDate, now);
   return diff !== null && diff < 0;
 }
+
+/** Входящие: просрочен срок, иначе прошедший день события. */
+export function isOpenTodoOverdue(
+  todo: {
+    due_date?: string | null;
+    event_date?: string | null;
+    status: string;
+  },
+  now = new Date(),
+): boolean {
+  if (todo.status === "done") return false;
+  const stamp = todo.due_date || todo.event_date;
+  if (!stamp) return false;
+  const diff = getCalendarDayDiff(stamp, now);
+  return diff !== null && diff < 0;
+}

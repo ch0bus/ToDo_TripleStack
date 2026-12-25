@@ -420,7 +420,13 @@ export function HomePage() {
       uniqueEventEntries(byDay.get(selectedKey) ?? []),
     );
   }, [events, selectedKey]);
-  const missedEvents = useMemo(() => lastMissedEventEntries(events), [events]);
+  const missedEvents = useMemo(
+    () =>
+      lastMissedEventEntries(events).filter(
+        (entry) => entry.dateKey !== selectedKey,
+      ),
+    [events, selectedKey],
+  );
   const hasTaskBlocks = todos.length > 0 || missedEvents.length > 0;
   const eventSort = parseEventSort(searchParams.get("esort"), "start");
   const eventColor = searchParams.get("ecolor");

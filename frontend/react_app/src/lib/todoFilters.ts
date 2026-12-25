@@ -7,10 +7,10 @@ import {
   todoOccursOnKey,
   toDateKey,
 } from "@/lib/calendar";
-import { getCalendarDayDiff, isOverdue as isDuePast } from "@/lib/utils";
+import { getCalendarDayDiff, isOpenTodoOverdue } from "@/lib/utils";
 
 export function isOverdue(todo: TodoRow, now = new Date()): boolean {
-  return isDuePast(todo.due_date, todo.status, now);
+  return isOpenTodoOverdue(todo, now);
 }
 
 export function isDueOnDay(todo: TodoRow, day: Date): boolean {

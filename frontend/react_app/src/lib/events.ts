@@ -168,6 +168,8 @@ export function isEventOccurrenceMissed(
   now = new Date(),
 ): boolean {
   if (isEventOccurrenceAttended(event, occurrenceStartKey)) return false;
+  const todayKey = toDateKey(now);
+  if (occurrenceStartKey && occurrenceStartKey < todayKey) return true;
   const start = occurrenceStartAt(event, occurrenceStartKey);
   if (!start) return false;
   return occurrenceEndAt(event, start) <= now;

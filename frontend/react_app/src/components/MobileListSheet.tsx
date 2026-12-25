@@ -41,6 +41,9 @@ const EVENT_ATTN_OPTIONS = [
   { value: "all", label: "Все" },
 ] as const;
 
+const footerIconBtnClass =
+  "inline-flex h-9 w-9 shrink-0 items-center justify-center rounded-md text-app-muted hover:bg-app-surface-muted hover:text-app focus:outline-none focus-visible:ring-2 focus-visible:ring-[var(--app-accent)] disabled:pointer-events-none disabled:opacity-30";
+
 function FilterIcon() {
   return (
     <svg
@@ -55,6 +58,44 @@ function FilterIcon() {
       aria-hidden
     >
       <path d="M4 5h16l-6.5 8v5l-3 1.5v-6.5L4 5z" />
+    </svg>
+  );
+}
+
+function CloseGlyph() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-5 w-5"
+      aria-hidden
+    >
+      <path d="M18 6 6 18" />
+      <path d="m6 6 12 12" />
+    </svg>
+  );
+}
+
+function ResetGlyph() {
+  return (
+    <svg
+      xmlns="http://www.w3.org/2000/svg"
+      viewBox="0 0 24 24"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+      className="h-5 w-5"
+      aria-hidden
+    >
+      <path d="M3 12a9 9 0 1 0 3-6.7" />
+      <path d="M3 4v5h5" />
     </svg>
   );
 }
@@ -198,17 +239,6 @@ export function MobileListFilter() {
           style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}
         >
           <div className="mx-auto mt-2 h-1 w-10 rounded-full bg-app-border" />
-          {active ? (
-            <div className="flex justify-end px-4 pt-2">
-              <button
-                type="button"
-                onClick={resetList}
-                className="text-sm text-app-accent hover:underline"
-              >
-                Сбросить
-              </button>
-            </div>
-          ) : null}
           <div className="min-h-0 flex-1 overflow-y-auto px-4 py-3">
             {onNotes ? (
               <div className="space-y-4">
@@ -446,42 +476,63 @@ export function MobileListFilter() {
               </div>
             )}
           </div>
-          {onNotes ? null : (
-            <div
-              className="flex items-center gap-3 border-t border-app px-4 py-3"
-              role="tablist"
-              aria-label="Тип списка"
+          <div className="flex items-center gap-1 border-t border-app px-2 py-2">
+            <button
+              type="button"
+              aria-label="Скрыть фильтр"
+              onClick={() => setOpen(false)}
+              className={footerIconBtnClass}
             >
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "todos"}
-                onClick={() => setTab("todos")}
-                className={
-                  "text-sm " +
-                  (tab === "todos"
-                    ? "font-medium text-app"
-                    : "text-app-accent hover:underline")
-                }
+              <CloseGlyph />
+            </button>
+            {onNotes ? (
+              <div className="min-w-0 flex-1" />
+            ) : (
+              <div
+                className="flex min-w-0 flex-1 items-center justify-center gap-3"
+                role="tablist"
+                aria-label="Тип списка"
               >
-                Задачи
-              </button>
-              <button
-                type="button"
-                role="tab"
-                aria-selected={tab === "events"}
-                onClick={() => setTab("events")}
-                className={
-                  "text-sm " +
-                  (tab === "events"
-                    ? "font-medium text-app"
-                    : "text-app-accent hover:underline")
-                }
-              >
-                События
-              </button>
-            </div>
-          )}
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "todos"}
+                  onClick={() => setTab("todos")}
+                  className={
+                    "text-sm " +
+                    (tab === "todos"
+                      ? "font-medium text-app"
+                      : "text-app-accent hover:underline")
+                  }
+                >
+                  Задачи
+                </button>
+                <button
+                  type="button"
+                  role="tab"
+                  aria-selected={tab === "events"}
+                  onClick={() => setTab("events")}
+                  className={
+                    "text-sm " +
+                    (tab === "events"
+                      ? "font-medium text-app"
+                      : "text-app-accent hover:underline")
+                  }
+                >
+                  События
+                </button>
+              </div>
+            )}
+            <button
+              type="button"
+              aria-label="Сбросить фильтр"
+              disabled={!active}
+              onClick={resetList}
+              className={footerIconBtnClass}
+            >
+              <ResetGlyph />
+            </button>
+          </div>
         </div>
       </div>,
       document.body,

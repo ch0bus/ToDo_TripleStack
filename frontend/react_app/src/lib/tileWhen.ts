@@ -12,7 +12,7 @@ import {
   formatDateCompact,
   formatDateStamp,
   getCalendarDayDiff,
-  isOverdue,
+  isOpenTodoOverdue,
   pluralRu,
 } from "@/lib/utils";
 
@@ -76,8 +76,11 @@ function urgencyLabel(
     };
   }
   if (diff === 0) {
-    if (allowOverdue && overdueWord === "пропущено") {
-      return { full: "пропущено", short: "пропущено" };
+    if (allowOverdue) {
+      return {
+        full: `${overdueWord} 1 ${pluralRu(1, "день", "дня", "дней")}`,
+        short: `${overdueWord} 1 дн.`,
+      };
     }
     return { full: "сегодня", short: "сегодня" };
   }
@@ -236,11 +239,12 @@ export function todoTileWhen(
   }
 
   const done = todo.status === "done";
-  const overdue = isOverdue(todo.due_date, todo.status);
+  const overdue = isOpenTodoOverdue(todo);
   const todayKey = toDateKey(new Date());
   const upcoming = nextTodoOccurrenceKey(todo, todayKey);
+  const overdueAnchor = todo.due_date || todo.event_date;
   const whenKey =
-    occurrenceKey || upcoming || compactDayKey(todo.due_date || todo.event_date);
+    occurrenceKey || upcoming || compactDayKey(overdueAnchor);
   if (done) {
     const doneDay = todo.completed_at
       ? compactDay(todo.completed_at)
@@ -256,13 +260,10 @@ export function todoTileWhen(
       ...created,
     };
   }
-  const allowOverdue = Boolean(
-    todo.due_date &&
-      (occurrenceKey ? occurrenceKey < todayKey && !upcoming : !upcoming),
-  );
-  const urgency = whenKey
-    ? urgencyLabel(whenKey, {
-        allowOverdue,
+  const urgencySource = overdue && overdueAnchor ? overdueAnchor : whenKey;
+  const urgency = urgencySource
+    ? urgencyLabel(urgencySource, {
+        allowOverdue: overdue,
         done: false,
       })
     : { full: "", short: "" };
